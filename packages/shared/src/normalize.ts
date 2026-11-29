@@ -54,6 +54,14 @@ const KNOWN_BRANDS = [
   "Haier",
   "Honor",
   "Huawei",
+  "DJI",
+  "GoPro",
+  "Insta360",
+  "Anker",
+  "Roku",
+  "RCA",
+  "Midea",
+  "Ezviz",
 ];
 
 export function slugify(input: string): string {
@@ -109,7 +117,7 @@ export function extractModelNumber(title: string, sku?: string | null): string |
 
   // Spec/noise codes that must never become a product model number.
   const noisePattern =
-    /^R(?:32A?|410A?|290|600A|134A?|22)$|^\d{1,2}K$|^SEER\d+(?:[.,]\d+)?$|^(?:115V|230V|50HZ|60HZ)$|^T-?AI$/;
+    /^R(?:32A?|410A?|290|600A|134A?|22)$|^\d{1,2}K$|^SEER\d+(?:[.,]\d+)?$|^(?:115V|230V|50HZ|60HZ)$|^T-?AI$|^RC-?(?:N?[1-3]C?|PRO-?\d?)$|^(?:PS[345]|XBOX|NS2)$|^\d+(?:[.,]\d+)?(?:M|H|HR|HRS)$|^\d{1,3}-?(?:MS|FPS|BITS?)$|^(?:4K|8K|2K|1080P|720P)\d{2,3}$|^\d+(?:TX|RX)(?:[-+]\d+(?:TX|RX))?$/;
 
   for (const regex of modelPatterns) {
     const match = candidates.toUpperCase().match(regex);

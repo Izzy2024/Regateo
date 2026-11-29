@@ -1005,3 +1005,99 @@ describe("Candidate discovery: aires-acondicionados", () => {
     expect(decision.reason).toBe("model-mismatch");
   });
 });
+
+describe("DJI drones and systemic false-model noise guards", () => {
+  test("controller codes (RCN3/RC2), platform tags (PS5/PS4), lengths/hours/bits/TX-RX are rejected", () => {
+    for (const token of [
+      "RCN3",
+      "RC-N3",
+      "RCN2",
+      "RCN1",
+      "RCN1C",
+      "RC2",
+      "RC-2",
+      "PS5",
+      "PS4",
+      "24H",
+      "48H",
+      "250M",
+      "1.8M",
+      "10-BIT",
+      "24-BIT",
+      "4K120",
+      "8K30",
+      "1TX",
+      "2TX",
+      "4TX-8RX",
+    ]) {
+      expect(looksLikeModelToken(token)).toBe(false);
+    }
+  });
+
+  test("DJI Lito X1 with RCN3 never collides with DJI Mini 5 Pro, Neo 2, or Lito 1", () => {
+    const photuraLitoX1 = deriveIdentity({
+      title:
+        "DJI Lito X1 Drone | RCN3 | Quadcopter | 48MP | Video 4K | OcuSync 4.0 | ActiveTrack 360° | 36 Min",
+      vendor: "DJI",
+      storeSlug: "photura",
+    });
+    const evisionLitoX1 = deriveIdentity({
+      title: "DRONE DJI LITO X1 CON CONTROL REMOTO RC N3",
+      storeSlug: "evisionstore",
+    });
+    const evisionMini5 = deriveIdentity({
+      title: "DRONE DJI MINI 5 PRO FLY MORE COMBO PLUS CON CONTROL REMOTO RC2 MT5MFNDRC331",
+      storeSlug: "evisionstore",
+    });
+    const panafotoNeo2 = deriveIdentity({
+      title: "Drone DJI Neo 2 Fly More Combo RCN3 | Detección de obstaculos omnidireccional",
+      storeSlug: "panafoto",
+    });
+    const evisionLito1 = deriveIdentity({
+      title: "DRONE DJI LITO 1 FLY MORE COMBO CON CONTROL REMOTO RCN3 DGN12CRCI5I",
+      storeSlug: "evisionstore",
+    });
+
+    expect(photuraLitoX1.brand).toBe("DJI");
+    expect(photuraLitoX1.modelNumber).toBeNull();
+    expect(photuraLitoX1.matchKey).toBe("dji::drone-lito-x1-rcn3");
+    expect(evisionLitoX1.matchKey).toBe("dji::drone-lito-x1-rcn3");
+    expect(photuraLitoX1.matchKey).not.toBe(evisionMini5.matchKey);
+    expect(photuraLitoX1.matchKey).not.toBe(panafotoNeo2.matchKey);
+    expect(photuraLitoX1.matchKey).not.toBe(evisionLito1.matchKey);
+    expect(panafotoNeo2.matchKey).not.toBe(evisionLito1.matchKey);
+  });
+
+  test("DJI Neo 2 Fly More Combo RCN3 matches across Panafoto and eVision", () => {
+    const panafoto = deriveIdentity({
+      title: "Drone DJI Neo 2 Fly More Combo RCN3 | Detección de obstaculos omnidireccional",
+      storeSlug: "panafoto",
+    });
+    const evision = deriveIdentity({
+      title: "Dji Drone neo 2 fly more combo con control remoto rc-n3 en225",
+      storeSlug: "evisionstore",
+    });
+    expect(panafoto.matchKey).toBe("dji::drone-neo-2-fly-more-combo-rcn3");
+    expect(evision.matchKey).toBe("dji::drone-neo-2-fly-more-combo-rcn3");
+  });
+
+  test("Samsung S26+ without Galaxy word never collides with plain Galaxy S26", () => {
+    const s26 = key("Galaxy S26 5G 512GB", "samsungpa");
+    const s26Plus = key("CELULAR SAMSUNG S26+ COBALT VIOLET 6.7\" 512GB/12GB RAM", "raenco");
+    expect(s26).toBe("samsung::galaxy-s26-512gb");
+    expect(s26Plus).toBe("samsung::galaxy-s26-plus-512gb");
+    expect(s26Plus).not.toBe(s26);
+  });
+
+  test("JBL Xtreme 4 (24H) never collides with JBL Boombox 4 (24H)", () => {
+    const xtreme = key("JBL Xtreme 4 Bocina Portátil Bluetooth Waterproof 24H", "photura");
+    const boombox = key("BOCINA JBL BOOMBOX 4 - NEGRA/ IP68/24H BATERIA/ BLUETOOTH", "raenco");
+    expect(xtreme).not.toBe(boombox);
+  });
+
+  test("PS5 game never collides with PS5 DualSense controller", () => {
+    const controller = key("Control Sony PS5 DualSense - Gris Camuflaje", "titan");
+    const game = key("Juego MLB The Show 26 para PS5 | Simulación de Béisbol", "panafoto");
+    expect(controller).not.toBe(game);
+  });
+});

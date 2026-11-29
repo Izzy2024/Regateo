@@ -152,23 +152,31 @@ export function looksLikeModelToken(token: string): boolean {
   if (UPC_EAN.test(normalized)) return false;
   if (STORE_SKU_PATTERNS.some((pattern) => pattern.test(normalized))) return false;
   if (!/[A-Z]/.test(normalized) || !/\d/.test(normalized)) return false;
-  // Reject number + unit tokens: 9.42PC, 0.7PC, 1.8L, 700W, 50MP, 4GB, 65IN…
+  // Reject number + unit tokens: 9.42PC, 0.7PC, 1.8L, 1.8M, 250M, 24H, 700W, 50MP, 4GB, 65IN…
   if (
-    /^\d+(?:[.,]\d+)?(GHZ|MHZ|KHZ|HZ|G|PCS?|LTS?|L|ML|KGS?|LBS?|WATTS?|W|KW|VA?|VRMS|RMS|BTUS?|GB|TB|MB|MAH|WH|KWH|INCHES?|INCH|IN|PULG|PULGADAS|AMPS?|A|FT3|FT|CU|CM|MM|MP|LUMENS?|X)$/.test(
+    /^\d+(?:[.,]\d+)?(GHZ|MHZ|KHZ|HZ|G|PCS?|LTS?|L|ML|KGS?|LBS?|WATTS?|W|KW|VA?|VRMS|RMS|BTUS?|GB|TB|MB|MAH|WH|KWH|INCHES?|INCH|IN|PULG|PULGADAS|AMPS?|A|FT3|FT|CU|CM|MM|M|H|HR|HRS|MP|LUMENS?|X)$/.test(
       normalized
     )
   ) {
     return false;
   }
-  // Reject resolution tokens (1080P, 2160P, 4K) and 4-digit CPU codes (7520U, 1315U)
+  // Reject resolution tokens (1080P, 2160P, 4K), video modes (4K120, 8K30), and 4-digit CPU codes (7520U, 1315U)
   if (/^\d{3,4}P$/.test(normalized)) return false;
+  if (/^(?:4K|8K|2K|1080P|720P)\d{2,3}$/.test(normalized)) return false;
   if (/^\d{4}[A-Z]{1,2}$/.test(normalized)) return false;
   if (/^\d{2,4}HZ$/.test(normalized)) return false;
   // CPU/embedded part codes (E-2434, I5-1235U, R7-7730U) are not product models.
   if (/^[A-Z]{1,2}-\d{3,4}$/.test(normalized)) return false;
   if (/^[IR][3579]-?\d{4,5}[A-Z]{0,3}$/.test(normalized)) return false;
-  // Panel specs (1MS, 165HZ, 8BIT) are not models either.
-  if (/^\d{1,3}(?:MS|FPS|BIT)$/.test(normalized)) return false;
+  // Panel / color-depth specs (1MS, 165HZ, 8BIT, 10-BIT, 24-BIT) are not models either.
+  if (/^\d{1,3}-?(?:MS|FPS|BITS?)$/.test(normalized)) return false;
+  // DJI remote controller bundle codes (RCN3, RC-N3, RC2, RCN1, RCN1C, RCN2, RC-PRO-2)
+  // are shared across completely different drones (Lito X1, Neo 2, Mini 5 Pro, Flip).
+  if (/^RC-?(?:N?[1-3]C?|PRO-?\d?)$/.test(normalized)) return false;
+  // Gaming console platform tags (PS5, PS4, NS2) appear on games, controllers, and cables.
+  if (/^(?:PS[345]|NS2)$/.test(normalized)) return false;
+  // Wireless mic transmitter/receiver channel counts (1TX, 2TX, 4TX, 4TX-8RX).
+  if (/^\d+(?:TX|RX)(?:[-+]\d+(?:TX|RX))?$/.test(normalized)) return false;
   // Voltage ranges (100V-240V, 110-220VAC) describe power, not a product model.
   if (/^\d{2,4}V(?:AC|DC)?(?:[-~/]\d{2,4}V(?:AC|DC)?)?$/.test(normalized)) return false;
   // Frequency bands (2.4GHZ, 5GHZ) are specs, not models.
@@ -724,8 +732,10 @@ export function canonicalGalaxyKey(title: string): string | null {
     generation = galaxy[3] ?? null;
     rawTier = galaxy[2] ?? galaxy[4] ?? "";
   } else {
-    // Some stores write "Samsung A17 128GB" without the Galaxy word.
-    const samsung = normalized.match(/\bSAMSUNG\s+([SAZ])(\d{1,3})\s*(FE|PLUS|ULTRA|LITE)?\b/);
+    // Some stores write "Samsung A17 128GB" or "Samsung S26+ 512GB" without the Galaxy word.
+    const samsung = normalized.match(
+      /\bSAMSUNG\s+([SAZ])(\d{1,3})\s*(FE|PLUS|ULTRA|LITE|\+)?(?=\s|$|[^A-Z0-9])/
+    );
     const phoneCues = /(5G|4G|GB|RAM|CELULAR|SMARTPHONE|DUAL\s?SIM)/.test(normalized);
     if (samsung?.[1] && phoneCues) {
       series = samsung[1];
@@ -740,6 +750,88 @@ export function canonicalGalaxyKey(title: string): string | null {
 
   const tier = rawTier === "+" ? "plus" : rawTier.toLowerCase().replace(/[^a-z]/g, "");
   return `samsung::galaxy-${series.toLowerCase()}${generation}${tier ? `-${tier}` : ""}-${storage}`;
+}
+
+/**
+ * Canonical DJI drone key: `dji::drone-<model>[-<bundle>][-<controller>]`.
+ * Prevents unrelated drones that ship with the same controller (e.g. `Lito X1`
+ * vs `Mini 5 Pro` vs `Neo 2`, all bundled with `RC-N3` or `RC2`) from ever
+ * colliding while still comparing exact drone + bundle + controller across stores.
+ */
+export function canonicalDjiDroneKey(title: string): string | null {
+  const normalized = title
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .replace(/\bMINI\s+DJI\s+(\d)/g, "DJI MINI $1");
+
+  if (!/\bDJI\b/.test(normalized)) return null;
+  if (/\b(OSMO|MIC\b|ESTABILIZADOR|BATER[IÍ]A|CARGADOR|H[EÉ]LICE|PROTECTOR|BUMPER|FINGER\s+GUARD|BOLSO|ESTUCHE|FILTRO)\b/.test(normalized) && !/\bDRONE\b|\bQUADCOPTER\b/.test(normalized)) {
+    return null;
+  }
+  if (ACCESSORY_HEAD.test(title.split("|")[0] ?? title)) return null;
+
+  const modelPatterns: Array<[RegExp, string]> = [
+    [/\bMINI\s*5\s*PRO\b/, "mini-5-pro"],
+    [/\bMINI\s*5\b/, "mini-5"],
+    [/\bMINI\s*4\s*PRO\b/, "mini-4-pro"],
+    [/\bMINI\s*4K\b/, "mini-4k"],
+    [/\bMINI\s*3\s*PRO\b/, "mini-3-pro"],
+    [/\bMINI\s*3\b/, "mini-3"],
+    [/\bMINI\s*2\s*SE\b/, "mini-2-se"],
+    [/\bMINI\s*2\b/, "mini-2"],
+    [/\bLITO\s*X1\b/, "lito-x1"],
+    [/\bLITO\s*1\b/, "lito-1"],
+    [/\bNEO\s*2\b/, "neo-2"],
+    [/\bNEO\b/, "neo"],
+    [/\bFLIP\b/, "flip"],
+    [/\bAIR\s*3S\b/, "air-3s"],
+    [/\bAIR\s*3\b/, "air-3"],
+    [/\bAIR\s*2S\b/, "air-2s"],
+    [/\bAVATA\s*360\b/, "avata-360"],
+    [/\bAVATA\s*2\b/, "avata-2"],
+    [/\bAVATA\b/, "avata"],
+    [/\bMAVIC\s*4\s*PRO\b/, "mavic-4-pro"],
+    [/\bMAVIC\s*3\s*PRO\b/, "mavic-3-pro"],
+    [/\bMAVIC\s*3\s*CLASSIC\b/, "mavic-3-classic"],
+    [/\bMAVIC\s*3\b/, "mavic-3"],
+  ];
+
+  let droneModel: string | null = null;
+  for (const [pattern, slug] of modelPatterns) {
+    if (pattern.test(normalized)) {
+      droneModel = slug;
+      break;
+    }
+  }
+  if (!droneModel) return null;
+
+  let bundle = "";
+  if (/\bMOTION\s+FLY\s+(?:MORE\s+)?COMBO\b/.test(normalized)) {
+    bundle = "motion-fly-more-combo";
+  } else if (/\bFLY\s+(?:MORE\s+)?COMBO\s+PLUS\b/.test(normalized)) {
+    bundle = "fly-more-combo-plus";
+  } else if (/\bFLY\s+(?:MORE\s+)?COMBO\b/.test(normalized)) {
+    bundle = "fly-more-combo";
+  } else if (/\bCREATOR\s+COMBO\b/.test(normalized)) {
+    bundle = "creator-combo";
+  }
+
+  let controller = "";
+  if (/\bRC\s*PRO\s*2\b/.test(normalized)) controller = "rc-pro-2";
+  else if (/\bRC[\s-]*N3\b|\bRCN3\b/.test(normalized)) controller = "rcn3";
+  else if (/\bRC[\s-]*N2\b|\bRCN2\b/.test(normalized)) controller = "rcn2";
+  else if (/\bRC[\s-]*N1C\b|\bRCN1C\b/.test(normalized)) controller = "rcn1c";
+  else if (/\bRC[\s-]*N1\b|\bRCN1\b/.test(normalized)) controller = "rcn1";
+  else if (/\bRC[\s-]*2\b|\bRC2\b/.test(normalized)) controller = "rc2";
+
+  return [
+    `dji::drone-${droneModel}`,
+    bundle || null,
+    controller || null,
+  ]
+    .filter(Boolean)
+    .join("-");
 }
 
 /**
@@ -797,6 +889,7 @@ export function deriveIdentity(input: IdentityInput): ParsedIdentity {
   let strategy: ParsedIdentity["strategy"];
   const iphoneKey = canonicalIphoneKey(input.title);
   const galaxyKey = canonicalGalaxyKey(input.title);
+  const djiDroneKey = canonicalDjiDroneKey(input.title);
 
   if (gtin) {
     // A valid GTIN identifies the exact SKU across every store.
@@ -807,6 +900,9 @@ export function deriveIdentity(input: IdentityInput): ParsedIdentity {
     strategy = "family";
   } else if (galaxyKey) {
     matchKey = galaxyKey;
+    strategy = "family";
+  } else if (djiDroneKey) {
+    matchKey = djiDroneKey;
     strategy = "family";
   } else if (modelNumber) {
     const modelSlug = canonicalModelSlug(modelNumber);
