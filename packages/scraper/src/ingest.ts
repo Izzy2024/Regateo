@@ -126,15 +126,38 @@ function groupByMatchKey(items: RawScrapedItem[]): Map<string, PreparedItem> {
       title: item.title,
       vendor: item.brand ?? null,
       sku: item.sku ?? null,
+      gtin: item.gtin ?? null,
       productType: item.productType ?? null,
       storeSlug: item.storeSlug,
       modelNumber: item.modelNumber ?? null,
       trustSku: item.trustSkuModel !== false,
+      tags: Array.isArray(item.rawSpecs?.tags) ? (item.rawSpecs.tags as string[]) : undefined,
     });
 
     const current = groups.get(identity.matchKey);
     if (!current) {
       groups.set(identity.matchKey, { item, identity, slug: "" });
+      continue;
+    }
+
+    // Same-store collision with a different SEER tier means two genuinely
+    // different units (SEER 17 vs SEER 28): disambiguate both keys instead of
+    // letting the cheaper listing erase the other variant.
+    const currentSeer =
+      typeof current.identity.specs.seerTier === "number" ? current.identity.specs.seerTier : null;
+    const nextSeer = typeof identity.specs.seerTier === "number" ? identity.specs.seerTier : null;
+    if (currentSeer !== null && nextSeer !== null && currentSeer !== nextSeer) {
+      const baseKey = identity.matchKey;
+      if (current.identity.matchKey === baseKey) {
+        const currentKey = `${baseKey}-seer${currentSeer}`.slice(0, 180);
+        groups.set(currentKey, {
+          ...current,
+          identity: { ...current.identity, matchKey: currentKey },
+        });
+        groups.delete(baseKey);
+      }
+      const nextKey = `${baseKey}-seer${nextSeer}`.slice(0, 180);
+      groups.set(nextKey, { item, identity: { ...identity, matchKey: nextKey }, slug: "" });
       continue;
     }
 

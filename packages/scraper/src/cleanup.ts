@@ -1,5 +1,6 @@
 import { db, eq, products, stores, storeListings, sql } from "@regateo/db";
-import { slugify } from "@regateo/shared";
+import { canonicalModelSlug, slugify } from "@regateo/shared";
+import { extractShopifyModelHint } from "./adapters/shopify";
 import { deriveIdentity } from "./matching";
 import { refreshProductAggregates } from "./refresh-stats";
 
@@ -29,12 +30,13 @@ interface ListingRow {
   storeSlug: string;
   externalId: string;
   title: string;
+  url: string;
   priceCents: number;
   inStock: boolean;
   imageUrl: string | null;
   /** Brand hint from the current product (title brands always win). */
   brand: string | null;
-  /** API-provided model (PTYTEC/DoitCenter) when the title confirms it. */
+  /** API-provided model (PTYTEC/DoitCenter/Panafoto/Photura) when confirmed. */
   modelNumber: string | null;
 }
 
@@ -152,6 +154,7 @@ async function main(): Promise<void> {
       storeSlug: stores.slug,
       externalId: storeListings.externalId,
       title: storeListings.titleAtStore,
+      url: storeListings.url,
       priceCents: storeListings.priceCents,
       inStock: storeListings.inStock,
       imageUrl: storeListings.imageUrl,
@@ -164,12 +167,23 @@ async function main(): Promise<void> {
 
   const groups = new Map<string, ListingRow[]>();
   const colorByListing = new Map<string, string | null>();
+  // Per-key explicit model / SEER tiers: two listings that declare different
+  // manufacturer models (after canonical normalization) or SEER tiers more than
+  // 2 apart must never share a product, even when their titles collide.
+  const modelsByKey = new Map<string, string>();
+  const seerByKey = new Map<string, number>();
   for (const row of rows) {
-    // Keep cleanup consistent with ingest for API-provided models, but only
-    // when the title really contains that model (guards against stale merges).
-    const titleKey = row.title.toLowerCase().replace(/[^a-z0-9]/g, "");
-    const modelKey = (row.modelNumber ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
-    const modelHint = modelKey.length >= 4 && titleKey.includes(modelKey) ? row.modelNumber : null;
+    // Keep cleanup consistent with ingest for API-provided models: confirm via
+    // title, URL/handle, or extract directly from Shopify product handle.
+    const handleMatch = row.url.match(/\/products\/([^/?#]+)/i);
+    const handleHint = handleMatch?.[1]
+      ? extractShopifyModelHint(row.title, handleMatch[1], null)
+      : null;
+    const titleOrUrlKey = `${row.title} ${row.url}`.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const modelKey = canonicalModelSlug(row.modelNumber ?? "");
+    const modelHint =
+      handleHint ??
+      (modelKey.length >= 4 && titleOrUrlKey.includes(modelKey) ? row.modelNumber : null);
 
     const identity = deriveIdentity({
       title: row.title,
@@ -180,9 +194,29 @@ async function main(): Promise<void> {
     const color =
       typeof identity.specs.color === "string" ? identity.specs.color : null;
     colorByListing.set(row.id, color);
-    const list = groups.get(identity.matchKey) ?? [];
+
+    const declaredModel = identity.modelNumber ? canonicalModelSlug(identity.modelNumber) : null;
+    const seerTier = typeof identity.specs.seerTier === "number" ? identity.specs.seerTier : null;
+    let matchKey = identity.matchKey;
+    const knownModel = modelsByKey.get(matchKey) ?? null;
+    const knownSeer = seerByKey.get(matchKey) ?? null;
+    const modelConflict = declaredModel !== null && knownModel !== null && declaredModel !== knownModel;
+    const seerConflict = seerTier !== null && knownSeer !== null && Math.abs(seerTier - knownSeer) > 2;
+    if (modelConflict || seerConflict) {
+      // Different explicit models under one key: scope this listing to its own
+      // store-keyed product instead of merging incompatible units.
+      matchKey = scopedKey(identity.matchKey, row);
+    }
+    if (declaredModel !== null && !modelsByKey.has(matchKey)) {
+      modelsByKey.set(matchKey, declaredModel);
+    }
+    if (seerTier !== null && !seerByKey.has(matchKey)) {
+      seerByKey.set(matchKey, seerTier);
+    }
+
+    const list = groups.get(matchKey) ?? [];
     list.push(row);
-    groups.set(identity.matchKey, list);
+    groups.set(matchKey, list);
   }
 
   // ---- 2. Clusterizar por precio (guardrail 2.2x) y una oferta por tienda --

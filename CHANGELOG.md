@@ -2,6 +2,14 @@
 
 Todos los cambios relevantes del proyecto se documentan aquí siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [0.6.2] - 2026-11-29
+
+### Comparación Multi-Tienda de Aires Acondicionados, Búsqueda BTU/SEER y Limpieza de Fantasmas
+- **Panafoto GraphQL enriquecido (`packages/scraper/src/adapters/panafoto.ts`):** consulta `custom_attributesV2(filters: { is_comparable: true })` (con fallback seguro) para extraer código de modelo del fabricante (`reference`), marca (`manufacturer`), categoría (`cat3`) y BTU en todo el catálogo.
+- **Extracción de modelos en Shopify (`packages/scraper/src/adapters/shopify.ts`):** recuperación de modelo base en SKUs split indoor/outdoor (`MODELI/MODELO` → `MODEL`), extracción de sufijos de variante desde `handle` (ej. `tac-12csdi-bwh` vs `tac-12csdi-bwg`), descripción ampliada a 1200 caracteres y aviso explícito ante challenges Cloudflare Turnstile.
+- **Matching canónico y candidatos (`packages/shared/src/normalize.ts`, `packages/scraper/src/matching.ts`, `ingest.ts`, `candidates.ts`, `cleanup.ts`):** normalización de modelos sin separadores (`canonicalModelSlug`), rechazo de ruido de aires (`R32`/`R32A`/`R410A`/`12K`/`SEER28`), `extractBtu` con soporte `12K`/`12.000`/`12000BTU`, `extractSeer`, desambiguación por SEER en ingesta y extensión de `CANDIDATE_CATEGORIES` a `aires-acondicionados` y `linea-blanca`.
+- **Cron, búsqueda, similares y cero fantasmas (`apps/api/src/neon-cron.ts`, `packages/scraper/src/refresh-stats.ts`, `apps/api/src/services/catalog/`):** límite por defecto `CRON_MAX_PER_STORE` elevado a `8000`, reseteo y filtrado de productos sin listings (`store_count > 0`) en búsqueda/detalle/sitemap, corrección de búsqueda para `12000`/`12,000`/`12.000`/`12k` + `btu` + SKUs sin guiones, y mejoras de BTU/SEER/modelo en `similar.ts`.
+
 ## [0.6.1] - 2026-11-24
 
 ### Auditoría y Endurecimiento de Seguridad (OWASP + Cloudflare Edge + Neon Functions)

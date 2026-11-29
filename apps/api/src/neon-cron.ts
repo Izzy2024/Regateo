@@ -146,7 +146,7 @@ export default {
         service: "regateo-cron-function",
         db: dbStatus,
         firecrawlConfigured: Boolean(process.env.FIRECRAWL_API_KEY?.trim()),
-        maxPerStore: Number(process.env.CRON_MAX_PER_STORE ?? 3000),
+        maxPerStore: Number(process.env.CRON_MAX_PER_STORE ?? 8000),
         branch: process.env.NEON_BRANCH ?? null,
         timestamp: new Date().toISOString(),
       });
@@ -179,7 +179,7 @@ export default {
     const targetStores = parseStoresEnv();
     const maxPerStore = Math.min(
       5000,
-      Math.max(10, Number(process.env.CRON_MAX_PER_STORE ?? 3000))
+      Math.max(10, Number(process.env.CRON_MAX_PER_STORE ?? 8000))
     );
     const useFirecrawl = Boolean(process.env.FIRECRAWL_API_KEY?.trim());
 

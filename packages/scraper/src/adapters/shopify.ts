@@ -1,7 +1,8 @@
 import type { PanamaStoreConfig } from "@regateo/shared";
 import { mapWithConcurrency } from "../http";
-import { dedupeItems, isRelevantElectronicsProduct, parsePriceToCents } from "../matching";
+import { dedupeItems, isRelevantElectronicsProduct, looksLikeModelToken, parsePriceToCents } from "../matching";
 import type { AdapterContext, RawScrapedItem, StoreAdapter } from "../types";
+import { slugify } from "@regateo/shared";
 
 /**
  * High speed Shopify JSON adapter.
@@ -91,6 +92,108 @@ export function pickShopifyVariant(
   };
 }
 
+/**
+ * Suffixes that may follow a model prefix in a Shopify handle but are product
+ * specs/merchandising noise, not part of the manufacturer model code.
+ * Used by {@link extractShopifyModelHint} to avoid inventing `TAC-12CSDI-BTU`.
+ */
+const HANDLE_SUFFIX_NOISE = new Set([
+  "btu", "btus", "wifi", "seer", "r32", "r32a", "kit", "promo", "tcl", "ac", "dc",
+  "inverter", "split", "blanco", "negro", "gris", "led", "oled", "qled",
+  "uhd", "hd", "fhd", "hdr", "220v", "110v", "240v", "12k", "18k", "24k",
+  "12000", "18000", "24000", "modelo", "serie", "air", "smart", "tv", "pulg",
+  "new", "nuevo", "oferta", "color", "v", "w", "hz", "kg", "pc", "p3",
+]);
+
+/** Case A — Split A/C indoor/outdoor SKU pair (e.g. `TAC12CSDIBWHI/TAC12CSDIBWHI`). */
+function extractIndoorOutdoorRoot(sku: string | null): string | null {
+  if (!sku) return null;
+  const raw = sku.trim().toUpperCase();
+  if (!raw.includes("/")) return null;
+  const parts = raw.split("/").map((part) => part.replace(/[^A-Z0-9-]/g, "")).filter(Boolean);
+  if (parts.length !== 2) return null;
+  const [a, b] = parts as [string, string];
+
+  let shared = 0;
+  while (shared < a.length && shared < b.length && a[shared] === b[shared]) shared += 1;
+  if (shared < 6) return null;
+  const root = a.slice(0, shared);
+  if (!/[A-Z]/.test(root) || !/\d/.test(root)) return null;
+
+  const restA = a.slice(shared);
+  const restB = b.slice(shared);
+  const aIndoor = /^(I|IN)$/.test(restA);
+  const aOutdoor = /^(O|OUT)$/.test(restA);
+  const bIndoor = /^(I|IN)$/.test(restB);
+  const bOutdoor = /^(O|OUT)$/.test(restB);
+  if ((aIndoor && bOutdoor) || (aOutdoor && bIndoor)) return root;
+  return null;
+}
+
+/** First title token that looks like a manufacturer model code. */
+function findTitleModelPrefix(title: string): string | null {
+  const tokens = title
+    .split(/[\s|/·,;()\[\]{}]+/)
+    .map((token) => token.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "").toUpperCase())
+    .filter((token) => token.length > 0);
+  for (const token of tokens) {
+    if (looksLikeModelToken(token)) return token;
+  }
+  return null;
+}
+
+/** Case B1 — extends a title model prefix with a variant suffix found in the handle. */
+function extendPrefixFromHandle(prefix: string, handle: string): string | null {
+  const prefixSlug = slugify(prefix);
+  if (!prefixSlug) return null;
+  const idx = handle.indexOf(prefixSlug);
+  if (idx === -1) return null;
+  const after = handle.slice(idx + prefixSlug.length);
+  const match = after.match(/^-(?:([a-z0-9]{2,5}))(?:-|$)/);
+  if (!match?.[1]) return null;
+  const suffix = match[1];
+  // Suffix must contain at least one letter (avoid pure numbers like 12/000) and
+  // must not be a known spec/merchandising token.
+  if (!/[a-z]/.test(suffix)) return null;
+  if (HANDLE_SUFFIX_NOISE.has(suffix)) return null;
+  return `${prefix.toUpperCase()}-${suffix.toUpperCase()}`;
+}
+
+/** Case B2 — explicit `modelo-<code>` segment in a Shopify handle. */
+function extractModeloFromHandle(handle: string): string | null {
+  const match = handle.match(/(?:^|-)modelo-([a-z0-9]{5,20})(?:-|$)/);
+  if (!match?.[1]) return null;
+  const code = match[1].toUpperCase();
+  if (!/[A-Z]/.test(code) || !/\d/.test(code)) return null;
+  return code;
+}
+
+/**
+ * Best-effort manufacturer model extraction for Shopify products whose title
+ * omits or truncates the real model code. Returns `null` when nothing better
+ * than the title itself can be recovered, so {@link deriveIdentity} keeps its
+ * normal title-parsing flow.
+ */
+export function extractShopifyModelHint(
+  title: string,
+  handle: string,
+  sku: string | null
+): string | null {
+  const indoorOutdoor = extractIndoorOutdoorRoot(sku);
+  if (indoorOutdoor) return indoorOutdoor;
+
+  const titlePrefix = findTitleModelPrefix(title);
+  if (titlePrefix) {
+    const extended = extendPrefixFromHandle(titlePrefix, handle);
+    if (extended) return extended;
+  }
+
+  const modeloCode = extractModeloFromHandle(handle);
+  if (modeloCode) return modeloCode;
+
+  return null;
+}
+
 export function mapShopifyProduct(
   product: ShopifyProduct,
   store: PanamaStoreConfig
@@ -101,12 +204,18 @@ export function mapShopifyProduct(
   const image = product.images?.find((entry) => typeof entry.src === "string" && entry.src.length > 0);
   const baseUrl = store.baseUrl.replace(/\/+$/, "");
   const url = `${baseUrl}/products/${product.handle}`;
+  const modelHint = extractShopifyModelHint(
+    product.title,
+    product.handle,
+    picked.variant.sku ?? null
+  );
 
   const item: RawScrapedItem = {
     storeSlug: store.slug,
     externalId: String(product.id),
     title: product.title.trim(),
     brand: product.vendor?.trim() ?? null,
+    modelNumber: modelHint,
     sku: picked.variant.sku ?? null,
     gtin: picked.variant.barcode ?? null,
     productType: product.product_type ?? null,
@@ -127,7 +236,7 @@ export function mapShopifyProduct(
       sku: picked.variant.sku ?? null,
       gtin: picked.variant.barcode ?? null,
       compareAtPrice: picked.variant.compare_at_price ?? null,
-      description: stripHtml(product.body_html).slice(0, 400),
+      description: stripHtml(product.body_html).slice(0, 1200),
     },
   };
 
@@ -163,7 +272,12 @@ interface ShopifyPage {
 }
 
 /** One products.json request with polite exponential backoff on 429 / throttling. */
-async function requestShopifyPage(url: string, signal?: AbortSignal): Promise<ShopifyPage> {
+async function requestShopifyPage(
+  url: string,
+  storeSlug: string,
+  log: (message: string) => void,
+  signal?: AbortSignal
+): Promise<ShopifyPage> {
   for (let attempt = 0; attempt < MAX_PAGE_RETRIES; attempt += 1) {
     if (signal?.aborted) return { products: [], status: 0, rateLimited: true };
     const controller = new AbortController();
@@ -196,6 +310,18 @@ async function requestShopifyPage(url: string, signal?: AbortSignal): Promise<Sh
       }
       if (!response.ok) return { products: [], status: response.status, rateLimited: false };
 
+      // Shopify anti-bot challenge (Cloudflare Turnstile / "Verify your browser")
+      // serves an HTML page instead of JSON. Detect it explicitly so the scrape
+      // does not fail silently inside JSON.parse.
+      const head = body.slice(0, 800).toLowerCase();
+      const isChallenge =
+        /^\s*<!doctype html|<html/i.test(body) ||
+        /cf-turnstile|verify your browser|quick security check|__shopify_challenge_data/.test(head);
+      if (isChallenge) {
+        log(`[shopify:${storeSlug}] Bloqueado por challenge anti-bot/HTML`);
+        return { products: [], status: response.status, rateLimited: false };
+      }
+
       try {
         const payload = JSON.parse(body) as ShopifyCollectionResponse;
         return {
@@ -219,15 +345,22 @@ async function requestShopifyPage(url: string, signal?: AbortSignal): Promise<Sh
 
 async function fetchCollectionPage(
   baseUrl: string,
+  storeSlug: string,
   collection: string | null,
   page: number,
+  log: (message: string) => void,
   signal?: AbortSignal
 ): Promise<ShopifyPage> {
   const root = baseUrl.replace(/\/+$/, "");
   const path = collection
     ? `${root}/collections/${collection}/products.json`
     : `${root}/products.json`;
-  return requestShopifyPage(`${path}?limit=${SHOPIFY_PAGE_SIZE}&page=${page}`, signal);
+  return requestShopifyPage(
+    `${path}?limit=${SHOPIFY_PAGE_SIZE}&page=${page}`,
+    storeSlug,
+    log,
+    signal
+  );
 }
 
 /**
@@ -248,8 +381,10 @@ async function pageShopifyCatalog(
     if (context.signal?.aborted) break;
     const { products, status, rateLimited } = await fetchCollectionPage(
       store.baseUrl,
+      store.slug,
       collection,
       page,
+      context.log,
       context.signal
     );
 
@@ -352,8 +487,10 @@ export function createShopifyAdapter(store: PanamaStoreConfig): StoreAdapter {
           if (context.signal?.aborted) break;
           const { products } = await fetchCollectionPage(
             store.baseUrl,
+            store.slug,
             collection,
             page,
+            context.log,
             context.signal
           );
           if (products.length === 0) break;

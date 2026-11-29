@@ -28,7 +28,34 @@ const GRAPHQL_CATEGORIES_QUERY = `
   }
 `;
 
-const GRAPHQL_FULL_QUERY = `
+/**
+ * Manufacturer model / brand / category discovery. Panafoto (Magento 2) exposes
+ * the real manufacturer model code, brand and BTU category through the public
+ * `custom_attributesV2` selection with `is_comparable: true`. Without it the
+ * GraphQL product item only carries the storefront name (which often omits the
+ * model code entirely, e.g. the TCL BreezeIn TAC-12CSDI/BWH is listed by name
+ * "Aire Acondicionado Split de 12,000 BTU TCL …" with the model only in
+ * `reference`).
+ */
+const GRAPHQL_ATTRIBUTES_SELECTION = `
+        custom_attributesV2(filters: { is_comparable: true }) {
+          items {
+            code
+            ... on AttributeValue { value }
+            ... on AttributeSelectedOptions { selected_options { label value } }
+          }
+        }
+`;
+
+const GRAPHQL_FULL_QUERY = buildFullQuery(true);
+const GRAPHQL_FULL_QUERY_PLAIN = buildFullQuery(false);
+const GRAPHQL_SEARCH_QUERY = buildSearchQuery(true);
+const GRAPHQL_SEARCH_QUERY_PLAIN = buildSearchQuery(false);
+const GRAPHQL_PRODUCTS_QUERY = buildProductsQuery(true);
+const GRAPHQL_PRODUCTS_QUERY_PLAIN = buildProductsQuery(false);
+
+function buildFullQuery(withAttributes: boolean): string {
+  return `
   query FullCatalog($page: Int!, $pageSize: Int!) {
     products(search: "", currentPage: $page, pageSize: $pageSize) {
       total_count
@@ -45,12 +72,15 @@ const GRAPHQL_FULL_QUERY = `
             regular_price { value }
           }
         }
+${withAttributes ? GRAPHQL_ATTRIBUTES_SELECTION : ""}
       }
     }
   }
 `;
+}
 
-const GRAPHQL_SEARCH_QUERY = `
+function buildSearchQuery(withAttributes: boolean): string {
+  return `
   query SearchProducts($term: String!, $pageSize: Int!) {
     products(search: $term, pageSize: $pageSize) {
       total_count
@@ -66,12 +96,15 @@ const GRAPHQL_SEARCH_QUERY = `
             regular_price { value }
           }
         }
+${withAttributes ? GRAPHQL_ATTRIBUTES_SELECTION : ""}
       }
     }
   }
 `;
+}
 
-const GRAPHQL_PRODUCTS_QUERY = `
+function buildProductsQuery(withAttributes: boolean): string {
+  return `
   query CategoryProducts($uid: String!, $page: Int!, $pageSize: Int!) {
     products(pageSize: $pageSize, currentPage: $page, filter: { category_uid: { eq: $uid } }) {
       total_count
@@ -88,10 +121,21 @@ const GRAPHQL_PRODUCTS_QUERY = `
             regular_price { value }
           }
         }
+${withAttributes ? GRAPHQL_ATTRIBUTES_SELECTION : ""}
       }
     }
   }
 `;
+}
+
+/**
+ * Detects a GraphQL schema rejection of `custom_attributesV2` (e.g. when an
+ * external Magento store does not expose that field) so callers can retry the
+ * same query without the attributes selection instead of failing the scrape.
+ */
+function isAttributesSchemaError(error: unknown): boolean {
+  return /custom_attributesV2/i.test(error instanceof Error ? error.message : String(error));
+}
 
 /** Category url_paths worth indexing, in priority order for a comparison site. */
 const WANTED_CATEGORIES = [
@@ -100,6 +144,7 @@ const WANTED_CATEGORIES = [
   "celulares-y-tablets",
   "audio",
   "linea-blanca",
+  "aires-acondicionados",
   "electrodomesticos",
   "gaming",
   "smartwatches",
@@ -115,6 +160,19 @@ interface GraphqlCategoryResponse {
   errors?: Array<{ message?: string }>;
 }
 
+interface GraphqlAttributeOption {
+  label?: string | null;
+  value?: string | null;
+}
+
+interface GraphqlAttributeItem {
+  code: string;
+  /** Plain scalar attribute value (e.g. `reference` = "TAC12CSDIBWH"). */
+  value?: string | null;
+  /** Select attributes (e.g. `manufacturer`, `cat3`, `linea_blanca_aire_btu`). */
+  selected_options?: GraphqlAttributeOption[];
+}
+
 interface GraphqlProductItem {
   name: string;
   sku: string;
@@ -127,6 +185,7 @@ interface GraphqlProductItem {
       regular_price?: { value?: number | null } | null;
     } | null;
   } | null;
+  custom_attributesV2?: { items?: GraphqlAttributeItem[] } | null;
 }
 
 interface GraphqlProductsResponse {
@@ -162,6 +221,30 @@ async function graphql<T>(
   return payload;
 }
 
+/**
+ * Runs a product GraphQL query with `custom_attributesV2` and transparently
+ * retries the plain variant (without attributes) only when the store rejects
+ * the attributes selection as a schema error (e.g. a third-party Magento that
+ * does not expose `custom_attributesV2`). This keeps Panafoto's richer mapping
+ * without breaking other Magento deployments.
+ */
+async function graphqlProducts(
+  store: PanamaStoreConfig,
+  queryWithAttributes: string,
+  queryPlain: string,
+  variables: Record<string, unknown>,
+  signal?: AbortSignal
+): Promise<GraphqlProductsResponse> {
+  try {
+    return await graphql<GraphqlProductsResponse>(store, queryWithAttributes, variables, signal);
+  } catch (error) {
+    if (isAttributesSchemaError(error)) {
+      return await graphql<GraphqlProductsResponse>(store, queryPlain, variables, signal);
+    }
+    throw error;
+  }
+}
+
 async function resolveCategoryUids(store: PanamaStoreConfig): Promise<Array<{ uid: string; path: string }>> {
   const response = await graphql<GraphqlCategoryResponse>(store, GRAPHQL_CATEGORIES_QUERY);
   const items = response.data?.categories?.items ?? [];
@@ -173,7 +256,36 @@ async function resolveCategoryUids(store: PanamaStoreConfig): Promise<Array<{ ui
   return resolved;
 }
 
-function mapGraphqlItem(
+function firstAttributeLabel(item: GraphqlProductItem, code: string): string | null {
+  const entry = (item.custom_attributesV2?.items ?? []).find((attr) => attr.code === code);
+  if (!entry) return null;
+  const label = entry.selected_options?.[0]?.label;
+  if (label && label.trim().length > 0) return label.trim();
+  const value = entry.value;
+  return value && value.trim().length > 0 ? value.trim() : null;
+}
+
+function firstAttributeValue(item: GraphqlProductItem, code: string): string | null {
+  const entry = (item.custom_attributesV2?.items ?? []).find((attr) => attr.code === code);
+  if (!entry) return null;
+  const value = entry.value;
+  return value && value.trim().length > 0 ? value.trim() : null;
+}
+
+/** Collects the rest of the comparable attributes for debugging/traceability. */
+function collectExtraAttributes(item: GraphqlProductItem): Record<string, string> {
+  const extras: Record<string, string> = {};
+  for (const attr of item.custom_attributesV2?.items ?? []) {
+    if (attr.code === "manufacturer" || attr.code === "reference") continue;
+    const label = attr.selected_options?.[0]?.label ?? attr.value;
+    if (label && String(label).trim().length > 0) {
+      extras[attr.code] = String(label).trim();
+    }
+  }
+  return extras;
+}
+
+export function mapGraphqlItem(
   item: GraphqlProductItem,
   store: PanamaStoreConfig
 ): RawScrapedItem | null {
@@ -188,12 +300,25 @@ function mapGraphqlItem(
   const base = store.baseUrl.replace(/\/+$/, "");
   const url = `${base}/${item.url_key.replace(/^\/+/, "")}.html`;
 
+  const manufacturer = firstAttributeLabel(item, "manufacturer");
+  const reference = firstAttributeValue(item, "reference");
+  const categoryLabel =
+    firstAttributeLabel(item, "cat3") ??
+    firstAttributeLabel(item, "cat2") ??
+    firstAttributeLabel(item, "cat1");
+
   const mapped: RawScrapedItem = {
     storeSlug: store.slug,
     externalId: item.sku,
     title: item.name.trim(),
+    brand: manufacturer ?? null,
+    // The manufacturer model comes from `reference` (e.g. "TAC12CSDIBWH"); the
+    // Panafoto SKU is an internal numeric id and must never be treated as the
+    // manufacturer model, so we disable the SKU-as-model fallback.
+    modelNumber: reference ?? null,
+    trustSkuModel: false,
     sku: item.sku,
-    productType: null,
+    productType: categoryLabel ?? null,
     priceCents: finalCents,
     originalPriceCents: regularCents && regularCents > finalCents ? regularCents : null,
     currency: "USD",
@@ -205,6 +330,11 @@ function mapGraphqlItem(
       source: "graphql",
       sku: item.sku,
       stockStatus: item.stock_status ?? null,
+      urlKey: item.url_key,
+      manufacturer: manufacturer ?? null,
+      reference: reference ?? null,
+      category: categoryLabel ?? null,
+      ...collectExtraAttributes(item),
     },
   };
 
@@ -318,9 +448,10 @@ async function scrapeFullCatalog(
     let response: GraphqlProductsResponse | null = null;
     for (let attempt = 0; attempt < 3 && !response; attempt += 1) {
       try {
-        response = await graphql<GraphqlProductsResponse>(
+        response = await graphqlProducts(
           store,
           GRAPHQL_FULL_QUERY,
+          GRAPHQL_FULL_QUERY_PLAIN,
           { page, pageSize: FULL_PAGE_SIZE },
           context.signal
         );
@@ -372,9 +503,10 @@ async function scrapeWithGraphql(
     for (let page = 1; page <= maxPages; page += 1) {
       if (context.signal?.aborted) break;
       try {
-        const response = await graphql<GraphqlProductsResponse>(
+        const response = await graphqlProducts(
           store,
           GRAPHQL_PRODUCTS_QUERY,
+          GRAPHQL_PRODUCTS_QUERY_PLAIN,
           { uid: category.uid, page, pageSize },
           context.signal
         );
@@ -465,9 +597,10 @@ export function createPanafotoAdapter(store: PanamaStoreConfig): StoreAdapter {
     async searchByTerm(term, options = {}) {
       const pageSize = Math.min(10, Math.max(2, options.limit ?? 4));
       try {
-        const response = await graphql<GraphqlProductsResponse>(
+        const response = await graphqlProducts(
           store,
           GRAPHQL_SEARCH_QUERY,
+          GRAPHQL_SEARCH_QUERY_PLAIN,
           { term, pageSize }
         );
         const items = response.data?.products?.items ?? [];

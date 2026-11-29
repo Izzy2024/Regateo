@@ -160,6 +160,13 @@ export interface StatsColumnSet {
   inStockCount: StatsColumnRef;
   /** Condición multi-tienda comparable (exacta en vía agregada). */
   multiStoreCondition: ReturnType<typeof sql>;
+  /**
+   * Condición de "producto vivo" (al menos un listing y precio real).
+   * En la vía materializada `products` conserva stats obsoletas de productos
+   * cuyos listings fueron reasignados/borrados (fantasmas), así que hay que
+   * excluirlos explícitamente. En la vía agregada el `innerJoin` ya los filtra.
+   */
+  liveOnly?: ReturnType<typeof sql>;
 }
 
 /** Vía rápida: columnas materializadas de `products`. */
@@ -173,6 +180,11 @@ export function materializedStats(): StatsColumnSet {
     // Aproximación (storeCountInStock no está materializada): 2+ tiendas y
     // 2+ listings en stock ≈ comparable multi-tienda.
     multiStoreCondition: sql`(${products.storeCount} >= 2 and ${products.inStockCount} >= 2)`,
+    // 3,650 productos sin ningún `store_listings` siguen con best_price/store_count
+    // materializados OBSOLETOS (el re-agrupamiento mueve listings de producto sin
+    // vaciar las stats del anterior), así que `store_count > 0` NO basta: la
+    // comprobación real de vida es el EXISTS contra `store_listings`.
+    liveOnly: sql`(${products.storeCount} > 0 and coalesce(${products.bestPriceCents}, 0) > 0 and exists (select 1 from ${storeListings} sl where sl.product_id = ${products.id}))`,
   };
 }
 
@@ -269,6 +281,12 @@ export function buildConditions(
   options: { fuzzy?: boolean } = {}
 ): SqlCondition[] {
   const conditions: SqlCondition[] = [];
+
+  // Productos vivos primero: excluye fichas fantasma (sin listings) antes de
+  // cualquier otro predicado, incluido el textual.
+  if (stats.liveOnly) {
+    conditions.push(stats.liveOnly as SqlCondition);
+  }
 
   if (query.q) {
     const plan = searchPlan ?? analyzeSearchQuery(query.q);

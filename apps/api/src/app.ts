@@ -1508,6 +1508,13 @@ const routes = app
         db
           .select({ slug: products.slug, updatedAt: products.updatedAt })
           .from(products)
+          // Excluye fichas fantasma: sin listings vivos no hay nada que indexar.
+          // `store_count`/`best_price_cents` materializados pueden estar obsoletos
+          // (el re-agrupamiento mueve listings sin vaciar las stats del producto
+          // anterior), así que la comprobación real es el EXISTS.
+          .where(
+            sql`${products.storeCount} > 0 and coalesce(${products.bestPriceCents}, 0) > 0 and exists (select 1 from ${storeListings} sl where sl.product_id = ${products.id})`
+          )
           .orderBy(desc(products.updatedAt))
           .limit(1000),
         db

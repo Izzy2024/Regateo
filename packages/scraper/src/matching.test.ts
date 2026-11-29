@@ -3,7 +3,9 @@ import {
   canonicalGalaxyKey,
   canonicalIphoneKey,
   deriveIdentity,
+  extractBtu,
   extractColor,
+  extractSeer,
   inferBrandFromFamily,
   looksLikeModelToken,
   normalizeGtin,
@@ -858,5 +860,148 @@ describe("Candidate series token extraction", () => {
     expect(tokens).not.toContain("IP67");
     expect(tokens).not.toContain("AX1800");
     expect(tokens).not.toContain("2.4GHZ");
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+/* Aire acondicionado TCL BreezeIn 12,000 BTU (caso real 4 tiendas)           */
+/* -------------------------------------------------------------------------- */
+
+describe("A/C: TCL BreezeIn 12,000 BTU SEER 28 matches across stores", () => {
+  test("the 4 real listings produce the same matchKey", () => {
+    const panafoto = deriveIdentity({
+      title:
+        "Split Color Blanco Inverter 12K BTU/BTU R32A Coil de Cobre Incluye 3M Tubería y Cable WiFi Protector de Voltaje",
+      vendor: "TCL",
+      modelNumber: "TAC12CSDIBWH",
+      storeSlug: "panafoto",
+    });
+    const photura = deriveIdentity({
+      title: "TCL Aire Acondicionado Split Inverter 12,000 BTU SEER 28",
+      vendor: "TCL",
+      sku: "TAC12CSDIBWHI/TAC12CSDIBWHO",
+      storeSlug: "photura",
+    });
+    const multimax = deriveIdentity({
+      title: "Kit Promo TCL TAC-12CSDI/BWH 12,000 BTU SEER 28 WiFi R32 A/C",
+      vendor: "TCL",
+      modelNumber: "TAC-12CSDI-BWH",
+      storeSlug: "multimax",
+    });
+    const rodelag = deriveIdentity({
+      title: "Aire Acondicionado Split Inverter 12000BTU Modelo TAC12CSDIBWH TCL Serie BreezeIn SEER 27.5",
+      storeSlug: "rodelag",
+    });
+    expect(panafoto.matchKey).toBe("tcl::tac12csdibwh-12000btu");
+    expect(photura.matchKey).toBe("tcl::tac12csdibwh-12000btu");
+    expect(multimax.matchKey).toBe("tcl::tac12csdibwh-12000btu");
+    expect(rodelag.matchKey).toBe("tcl::tac12csdibwh-12000btu");
+    expect(panafoto.specs.btu).toBe(12000);
+    expect(rodelag.specs.seer).toBe(27.5);
+    expect(rodelag.specs.seerTier).toBe(28);
+  });
+
+  test("TAC-12CSDI/BWH, TAC-12CSDI-BWH and TAC12CSDIBWH are the same key", () => {
+    const slash = key("Aire Acondicionado TCL TAC-12CSDI/BWH 12,000 BTU", "multimax");
+    const dash = key("Aire Acondicionado TCL TAC-12CSDI-BWH 12,000 BTU", "titan");
+    const plain = key("Aire Acondicionado TCL TAC12CSDIBWH 12,000 BTU", "rodelag");
+    expect(slash).toBe(dash);
+    expect(dash).toBe(plain);
+    expect(plain).toBe("tcl::tac12csdibwh-12000btu");
+  });
+
+  test("TAC-12CSDI-BWG (SEER 17) never collides with BWH", () => {
+    const bwg = key("Aire Acondicionado TCL TAC-12CSDI-BWG 12,000 BTU SEER 17", "multimax");
+    expect(bwg).toBe("tcl::tac12csdibwg-12000btu");
+    expect(bwg).not.toBe("tcl::tac12csdibwh-12000btu");
+  });
+
+  test("R32/R410A gases, 12K and SEER28 are never model numbers", () => {
+    expect(looksLikeModelToken("R32")).toBe(false);
+    expect(looksLikeModelToken("R32A")).toBe(false);
+    expect(looksLikeModelToken("R410A")).toBe(false);
+    expect(looksLikeModelToken("12K")).toBe(false);
+    expect(looksLikeModelToken("SEER28")).toBe(false);
+  });
+
+  test("extractBtu understands 12K and localized thousands", () => {
+    expect(extractBtu("Split 12K BTU")).toBe(12000);
+    expect(extractBtu("12.000 BTU")).toBe(12000);
+    expect(extractBtu("12000BTU")).toBe(12000);
+    expect(extractBtu("12k-btu")).toBe(12000);
+    expect(extractBtu("18K BTUs")).toBe(18000);
+  });
+
+  test("extractSeer reads SEER in both orders", () => {
+    expect(extractSeer("Aire Split Inverter SEER 28")).toBe(28);
+    expect(extractSeer("SEER: 27.5 WiFi")).toBe(27.5);
+    expect(extractSeer("Aire 28 SEER R32")).toBe(28);
+    expect(extractSeer("Aire Split Inverter 12,000 BTU")).toBeNull();
+  });
+
+  test("BreezeIn infers TCL when the store omits the brand", () => {
+    expect(inferBrandFromFamily("Aire Split Inverter Serie BreezeIn 12,000 BTU")).toBe("TCL");
+  });
+});
+
+describe("Candidate discovery: aires-acondicionados", () => {
+  const ac = (overrides: Partial<CandidateView> = {}): CandidateView =>
+    view({
+      matchKey: "tcl::tac12csdibwh-12000btu",
+      canonicalName: "TCL Aire Acondicionado Split Inverter 12,000 BTU Serie BreezeIn",
+      brand: "TCL",
+      modelNumber: null,
+      category: "aires-acondicionados",
+      specs: { btu: 12000, seer: 28, seerTier: 28 },
+      storeSlugs: ["multimax"],
+      ...overrides,
+    });
+
+  test("accepts modelless A/C pairs with same brand, BTU and SEER family", () => {
+    const decision = candidateCompatibility(
+      ac(),
+      ac({
+        id: "b",
+        canonicalName: "Aire Acondicionado TCL Split Inverter 12000 BTU SEER 28 BreezeIn",
+        storeSlugs: ["rodelag"],
+      })
+    );
+    expect(decision).toEqual({ ok: true, reason: "ok" });
+  });
+
+  test("rejects btu-mismatch (12,000 vs 18,000)", () => {
+    const decision = candidateCompatibility(
+      ac(),
+      ac({ id: "b", specs: { btu: 18000, seer: 28, seerTier: 28 }, storeSlugs: ["rodelag"] })
+    );
+    expect(decision.reason).toBe("btu-mismatch");
+  });
+
+  test("rejects seer-mismatch (SEER 17 vs SEER 28)", () => {
+    const decision = candidateCompatibility(
+      ac(),
+      ac({ id: "b", specs: { btu: 12000, seer: 17, seerTier: 17 }, storeSlugs: ["rodelag"] })
+    );
+    expect(decision.reason).toBe("seer-mismatch");
+  });
+
+  test("rejects modelless A/C pairs without a shared family word", () => {
+    const decision = candidateCompatibility(
+      ac(),
+      ac({
+        id: "b",
+        canonicalName: "Aire Acondicionado TCL Ventana 12000 BTU SEER 28",
+        storeSlugs: ["rodelag"],
+      })
+    );
+    expect(decision.reason).toBe("no-shared-series");
+  });
+
+  test("different canonical models never merge via candidates", () => {
+    const decision = candidateCompatibility(
+      ac({ modelNumber: "TAC12CSDIBWH" }),
+      ac({ id: "b", modelNumber: "TAC12CSDIBWG", storeSlugs: ["rodelag"] })
+    );
+    expect(decision.reason).toBe("model-mismatch");
   });
 });

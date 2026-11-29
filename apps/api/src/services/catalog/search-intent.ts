@@ -73,6 +73,12 @@ export interface SearchPlan {
     stem: string;
     altStems?: string[];
     useWordBoundary: boolean;
+    /**
+     * Formas equivalentes de una capacidad numérica escrita con separador de
+     * miles o abreviatura (12,000 / 12.000 / 12000 / 12k). Cada entrada es un
+     * fragmento de regex Postgres ya escapado, p. ej. `12[.,]?000` o `12k`.
+     */
+    numericVariants?: string[];
   }>;
   /** Tokens largos elegibles para fallback fuzzy pg_trgm. */
   fuzzyTokens: string[];
@@ -1325,10 +1331,101 @@ function stripDiacriticsAndSymbols(raw: string): string {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[®™©]/g, " ")
+    // Separador de miles (12,000 / 12.000 / 1,499) → forma compacta (12000).
+    // Se aplica ANTES de convertir comas en espacios (que partía "12,000" en
+    // "12" + "000") y exige primer dígito ≠ 0 para no tocar decimales
+    // (27.5, 0.750, 4.5).
+    .replace(/(?<![\d.,])([1-9]\d{0,2})[.,](\d{3})(?!\d)/g, "$1$2")
     .toLowerCase()
     .replace(/[,;]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+// ---------------------------------------------------------------------------
+// Capacidades y unidades: 12,000 / 12.000 / 12000 / 12k ↔ "12000BTU", "25KG"
+// ---------------------------------------------------------------------------
+
+/** Unidades que las tiendas pegan al número sin espacio ("12000BTU", "25KG"). */
+const GLUED_UNIT_TOKENS = new Set([
+  "btu",
+  "kg",
+  "kgs",
+  "gb",
+  "tb",
+  "hz",
+  "mah",
+  "kw",
+  "kwh",
+  "cm",
+  "mm",
+  "pulg",
+]);
+
+/** Capacidades BTU que las tiendas abrevian con "k" (12k = 12,000 BTU). */
+const BTU_K_CAPACITIES = new Set([5, 9, 12, 18, 24, 30, 36, 48, 60]);
+
+/**
+ * Tokens modificadores genéricos: describen la categoría o una tecnología, no
+ * un producto concreto. Sólo se descartan en el fallback relajado, nunca en la
+ * búsqueda estricta.
+ */
+const GENERIC_MODIFIER_TOKENS = new Set([
+  "btu",
+  "btus",
+  "inverter",
+  "split",
+  "minisplit",
+  "wifi",
+  "wi-fi",
+  "wi",
+  "fi",
+  "r32",
+  "r32a",
+  "r410",
+  "r410a",
+  "seer",
+  "aire",
+  "acondicionado",
+  "acondicionada",
+  "acondicionados",
+  "220v",
+  "110v",
+  "220",
+  "110",
+]);
+
+/**
+ * Formas equivalentes de una capacidad: `12000` → `12[.,]?000` (+ `12k` si es
+ * una capacidad BTU típica) y `12k` → `12[.,]?000` + `12k`.
+ * Devuelve `null` cuando el token no es una capacidad (así `4k`/`8k` de TV no
+ * se expanden a `4000`/`8000`).
+ */
+function capacityVariantsForToken(stem: string): string[] | null {
+  const abbreviated = stem.match(/^(\d{1,2})k$/);
+  if (abbreviated) {
+    const capacity = Number(abbreviated[1]);
+    if (!BTU_K_CAPACITIES.has(capacity)) return null;
+    return [`${abbreviated[1]}[.,]?000`, `${abbreviated[1]}k`];
+  }
+  const full = stem.match(/^([1-9]\d{0,2})000$/);
+  if (!full) return null;
+  const capacity = Number(full[1]) * 1000;
+  // 5,000 – 120,000 cubre aires de ventana, split y piso-techo.
+  if (capacity < 5000 || capacity > 120000) return null;
+  const variants = [`${full[1]}[.,]?000`];
+  if (BTU_K_CAPACITIES.has(Number(full[1]))) variants.push(`${full[1]}k`);
+  return variants;
+}
+
+/**
+ * Forma compacta de un código de modelo: `TAC-12CSDI/BWH` → `tac12csdibwh`.
+ * Las tiendas escriben el mismo modelo con guiones, barras o sin separadores.
+ */
+function compactModelToken(raw: string): string | null {
+  if (!/[a-z]/i.test(raw) || !/\d/.test(raw)) return null;
+  const compact = raw.replace(/[^a-z0-9]/gi, "").toLowerCase();
+  return compact.length >= 5 ? compact : null;
 }
 
 function detectCodeOrSku(rawQuery: string, normalized: string): boolean {
@@ -1518,7 +1615,14 @@ export function analyzeSearchQuery(rawQuery: string): SearchPlan {
     const { stem, altStems } = stemSpanishToken(token);
     // Tokens cortos (2-3 chars alfanuméricos como "lg", "hp", "55", "4k") usan borde de palabra
     const useWordBoundary = /^[a-z0-9]{2,3}$/.test(stem);
-    return { raw: token, stem, altStems, useWordBoundary };
+    const numericVariants = capacityVariantsForToken(stem);
+    return {
+      raw: token,
+      stem,
+      altStems,
+      useWordBoundary,
+      ...(numericVariants ? { numericVariants } : {}),
+    };
   });
 
   const fuzzyTokens = remainingTokens
@@ -1646,6 +1750,57 @@ function buildTokenCondition(
   token: SearchPlan["remainingTokens"][number],
   fuzzy: boolean
 ): SqlCond {
+  const productTextExpr = sql`unaccent(lower(${products.canonicalName} || ' ' || coalesce(${products.brand}, '') || ' ' || coalesce(${products.modelNumber}, '') || ' ' || ${products.slug}))`;
+
+  // -------------------------------------------------------------------
+  // 0) Capacidades numéricas: 12,000 / 12.000 / 12000 / 12000BTU / 12k
+  //    Todas las formas caen en la MISMA regex, así la tienda puede escribir
+  //    `12,000 BTU` (Photura) o `12000BTU` (Rodelag) y ambas coinciden.
+  // -------------------------------------------------------------------
+  if (token.numericVariants && token.numericVariants.length > 0) {
+    const capacityRegex = `\\m(?:${token.numericVariants.join("|")})(?:\\M|btus?)`;
+    return or(
+      sql`${productTextExpr} ~* ${capacityRegex}`,
+      sql`exists (select 1 from ${storeListings} sl where sl.product_id = ${products.id} and unaccent(lower(sl.title_at_store)) ~* ${capacityRegex})`
+    ) as unknown as SqlCond;
+  }
+
+  // -------------------------------------------------------------------
+  // 1) Códigos de modelo tolerantes a guiones y barras:
+  //    `TAC-12CSDI/BWH` ≡ `TAC-12CSDI-BWH` ≡ `TAC12CSDIBWH`
+  // -------------------------------------------------------------------
+  const compact = compactModelToken(token.raw);
+  if (compact) {
+    const compactLike = `%${compact}%`;
+    const modelCompact = sql`regexp_replace(lower(coalesce(${products.modelNumber}, '')), '[^a-z0-9]', '', 'g')`;
+    const nameCompact = sql`regexp_replace(unaccent(lower(${products.canonicalName})), '[^a-z0-9]', '', 'g')`;
+    const codeBranches: SqlCond[] = [
+      sql`${modelCompact} like ${compactLike}`,
+      sql`${nameCompact} like ${compactLike}`,
+      sql`exists (select 1 from ${storeListings} sl where sl.product_id = ${products.id} and (regexp_replace(unaccent(lower(sl.title_at_store)), '[^a-z0-9]', '', 'g') like ${compactLike} or regexp_replace(lower(sl.url), '[^a-z0-9]', '', 'g') like ${compactLike} or lower(sl.external_id) like ${compactLike}))`,
+    ];
+    // Variantes de la misma familia escritas con sufijo (TAC12CSDI vs
+    // TAC12CSDIBWH): aceptamos relación de prefijo, acotada a >= 7 chars para
+    // no convertir un modelo corto en comodín.
+    if (compact.length >= 7) {
+      codeBranches.push(
+        sql`(length(${modelCompact}) >= 7 and (${modelCompact} like ${`${compact}%`} or ${compact} like (${modelCompact} || '%')))`
+      );
+    }
+    const codeCondition = (codeBranches.length === 1
+      ? codeBranches[0]
+      : or(...codeBranches)) as SqlCond;
+
+    if (!fuzzy) return codeCondition;
+
+    // En modo fuzzy, además del código compacto toleramos typos de marca/título.
+    return or(
+      codeCondition,
+      sql`word_similarity(unaccent(lower(${token.raw})), unaccent(lower(${products.canonicalName}))) >= 0.42`,
+      sql`word_similarity(unaccent(lower(${token.raw})), unaccent(lower(coalesce(${products.brand}, '')))) >= 0.50`
+    ) as unknown as SqlCond;
+  }
+
   if (fuzzy && token.raw.length >= 4 && !/^\d+$/.test(token.raw)) {
     return or(
       sql`word_similarity(unaccent(lower(${token.raw})), unaccent(lower(${products.canonicalName}))) >= 0.42`,
@@ -1654,8 +1809,12 @@ function buildTokenCondition(
   }
 
   if (token.useWordBoundary) {
-    const wbRegex = `\\m${escapePostgresRegex(token.stem)}\\M`;
-    const productTextExpr = sql`unaccent(lower(${products.canonicalName} || ' ' || coalesce(${products.brand}, '') || ' ' || coalesce(${products.modelNumber}, '') || ' ' || ${products.slug}))`;
+    // Unidades que la tienda pega al número: `12000BTU` no tiene frontera de
+    // palabra antes de `btu`, así que el borde izquierdo también acepta dígito.
+    const isGluedUnit = GLUED_UNIT_TOKENS.has(token.stem);
+    const leftEdge = isGluedUnit ? "(?:\\m|\\d)" : "\\m";
+    const plural = isGluedUnit ? "s?" : "";
+    const wbRegex = `${leftEdge}${escapePostgresRegex(token.stem)}${plural}\\M`;
     return or(
       sql`${productTextExpr} ~* ${wbRegex}`,
       sql`exists (select 1 from ${storeListings} sl where sl.product_id = ${products.id} and (unaccent(lower(sl.title_at_store)) ~* ${wbRegex} or lower(sl.external_id) like ${`%${token.stem}%`}))`
@@ -1675,6 +1834,41 @@ function buildTokenCondition(
     );
   }
   return or(...branches) as unknown as SqlCond;
+}
+
+/**
+ * Fallback relajado para búsquedas humanas verbosas ("aire acondicionado tcl
+ * 12000 btu inverter wifi"): descarta los modificadores genéricos y conserva
+ * sólo los tokens discriminantes + los conceptos. Devuelve `null` cuando no
+ * hay nada que descartar o cuando no quedaría ninguna señal de producto.
+ */
+export function relaxSearchPlan(plan: SearchPlan): SearchPlan | null {
+  const keptTokens = plan.remainingTokens.filter(
+    (token) => !GENERIC_MODIFIER_TOKENS.has(token.stem)
+  );
+  const dropped = plan.remainingTokens.length - keptTokens.length;
+  if (dropped === 0) return null;
+  if (keptTokens.length === 0 && plan.concepts.length === 0) return null;
+
+  const similarityQuery =
+    [
+      ...plan.concepts.map((concept) => concept.canonicalTerm),
+      ...keptTokens.map((token) => token.raw),
+    ]
+      .join(" ")
+      .trim() || plan.normalizedQuery;
+
+  return {
+    ...plan,
+    remainingTokens: keptTokens,
+    fuzzyTokens: keptTokens
+      .map((token) => token.raw)
+      .filter((raw) => raw.length >= 4 && !/^\d+$/.test(raw)),
+    hasUnmappedLongToken: keptTokens.some(
+      (token) => token.raw.length >= 4 && !/^\d+$/.test(token.raw)
+    ),
+    similarityQuery,
+  };
 }
 
 export function buildSearchConditions(

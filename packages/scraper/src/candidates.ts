@@ -17,7 +17,13 @@ import { refreshProductAggregates } from "./refresh-stats";
  * Los embeddings (pgvector) quedan como siguiente capa si hay API key.
  */
 
-export const CANDIDATE_CATEGORIES = ["celulares", "televisores", "computadoras"] as const;
+export const CANDIDATE_CATEGORIES = [
+  "celulares",
+  "televisores",
+  "computadoras",
+  "aires-acondicionados",
+  "linea-blanca",
+] as const;
 
 export interface CandidateView {
   id: string;
@@ -67,6 +73,14 @@ function specNumber(view: CandidateView, key: string): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
+const AC_FAMILY_RE = /\b(breeze\s?-?in|save\s?-?in|dual\s?inverter)\b/i;
+
+/** Recognizable A/C family word (`BreezeIn`, `SaveIn`, `Dual Inverter`) or null. */
+function acFamilyWord(name: string): string | null {
+  const match = name.match(AC_FAMILY_RE);
+  return match ? match[1].replace(/\s+/g, "").toLowerCase() : null;
+}
+
 /**
  * Reglas estrictas de fusión. Devuelve `{ ok, reason }` para poder auditar y
  * testear cada rechazo sin tocar la base de datos.
@@ -114,6 +128,20 @@ export function candidateCompatibility(
   const panelB = specString(b, "panelTechnology");
   if (panelA && panelB && panelA !== panelB) return { ok: false, reason: "panel-mismatch" };
 
+  // Aire acondicionado capacity: 12,000 BTU vs 18,000 BTU never merge.
+  const btuA = specNumber(a, "btu");
+  const btuB = specNumber(b, "btu");
+  if (btuA !== null && btuB !== null && btuA !== btuB) {
+    return { ok: false, reason: "btu-mismatch" };
+  }
+
+  // SEER efficiency: a SEER 17 unit and a SEER 28 unit are different products.
+  const seerA = specNumber(a, "seer") ?? specNumber(a, "seerTier");
+  const seerB = specNumber(b, "seer") ?? specNumber(b, "seerTier");
+  if (seerA !== null && seerB !== null && Math.abs(seerA - seerB) > 2) {
+    return { ok: false, reason: "seer-mismatch" };
+  }
+
   // iPhone/Galaxy tier and storage must agree exactly (Pro ≠ Pro Max, FE ≠ plain).
   const iphoneA = canonicalIphoneKey(a.canonicalName);
   const iphoneB = canonicalIphoneKey(b.canonicalName);
@@ -131,6 +159,22 @@ export function candidateCompatibility(
     const modelB = normalize(b.modelNumber).replace(/[^a-z0-9]/g, "");
     if (modelA && modelB) {
       if (modelA !== modelB) return { ok: false, reason: "model-mismatch" };
+    } else if (a.category === "aires-acondicionados") {
+      // A/C missing the model on one or both sides: same brand + same BTU +
+      // close SEER tier + a shared series/family word is a comparable unit.
+      if (btuA === null || btuB === null || btuA !== btuB) {
+        return { ok: false, reason: "btu-mismatch" };
+      }
+      if (seerA !== null && seerB !== null && Math.abs(seerA - seerB) > 1.5) {
+        return { ok: false, reason: "seer-mismatch" };
+      }
+      const familyA = acFamilyWord(a.canonicalName);
+      const familyB = acFamilyWord(b.canonicalName);
+      const seriesB = new Set(candidateSeriesTokens(b.canonicalName));
+      const shared = candidateSeriesTokens(a.canonicalName).filter((token) => seriesB.has(token));
+      if (!(familyA && familyA === familyB) && shared.length === 0) {
+        return { ok: false, reason: "no-shared-series" };
+      }
     } else {
       const seriesB = new Set(candidateSeriesTokens(b.canonicalName));
       const shared = candidateSeriesTokens(a.canonicalName).filter((token) => seriesB.has(token));
@@ -219,7 +263,7 @@ async function loadCandidatePairs(useSimilarity: boolean): Promise<CandidateRow[
     JOIN products b
       ON a.id < b.id
      AND a.category = b.category
-    WHERE a.category IN ('celulares','televisores','computadoras')
+    WHERE a.category IN ('celulares','televisores','computadoras','aires-acondicionados','linea-blanca')
       AND a.brand IS NOT NULL
       AND b.brand IS NOT NULL
       AND lower(a.brand) = lower(b.brand)

@@ -1,5 +1,6 @@
 import {
   buildMatchKey,
+  canonicalModelSlug,
   classifyCategory,
   extractBrand,
   extractModelNumber,
@@ -181,11 +182,79 @@ export function looksLikeModelToken(token: string): boolean {
   if (/^M\.?2$/.test(normalized)) return false;
   // Reject HDMI2.1 / USB3.0 style spec tokens
   if (/^(HDMI|USB|DP|DDR|PCIE|SATA|NVME|WIFI|BT)\d/.test(normalized)) return false;
+  // Refrigerant gases (R32, R410A, R134A…) are specs, not models.
+  if (/^R(?:32A?|410A?|290|600A|134A?|22)$/.test(normalized)) return false;
+  // BTU abbreviations written with K (9K, 12K, 24K, 36K) are capacity specs.
+  if (/^\d{1,2}K$/.test(normalized)) return false;
+  // SEER efficiency tokens (SEER28, SEER27.5) are specs, not models.
+  if (/^SEER\d+(?:[.,]\d+)?$/.test(normalized)) return false;
+  // Voltage/frequency specs and generic series markers.
+  if (/^(?:115V|230V|50HZ|60HZ)$/.test(normalized)) return false;
+  if (/^T-?AI$/.test(normalized)) return false;
   return true;
 }
 
+/**
+ * Indoor/outdoor split pairs: `TAC12CSDIBWHI/TAC12CSDIBWHO` (or `BASE-I/BASE-O`,
+ * `BASEIN/BASEOUT`) both describe ONE product whose model is the shared base.
+ */
+export function extractSplitPairModel(raw: string | null | undefined): string | null {
+  if (!raw || !raw.includes("/")) return null;
+  const parts = raw
+    .split("/")
+    .map((part) => part.replace(/[^A-Za-z0-9]/g, "").toUpperCase())
+    .filter((part) => part.length > 0);
+  if (parts.length !== 2) return null;
+  const [a, b] = parts as [string, string];
+  if (a === b) return null;
+  let common = 0;
+  while (common < a.length && a[common] === b[common]) common += 1;
+  const base = a.slice(0, common);
+  const sides = [a.slice(common), b.slice(common)];
+  if (
+    base.length >= 6 &&
+    /[A-Z]/.test(base) &&
+    /\d/.test(base) &&
+    sides.every((side) => /^(I|O|IN|OUT|ID|OD|IDO|ODO|AI|AO)$/.test(side))
+  ) {
+    return base;
+  }
+  return null;
+}
+
+const TITLE_SPLIT_CODE_RE = /([A-Za-z0-9][A-Za-z0-9-]{4,})\s*\/\s*([A-Za-z0-9][A-Za-z0-9-]{0,})/g;
+
 /** Best-effort manufacturer model detection that ignores store SKUs. */
 export function extractTrustedModel(input: IdentityInput): string | null {
+  // Split pairs from the API-supplied model or SKU come first: they identify
+  // the real base model before any token splitting can truncate it.
+  const pairFromHint = extractSplitPairModel(input.modelNumber?.trim() ?? null);
+  if (pairFromHint) return pairFromHint;
+  const pairFromSku =
+    input.trustSku === false ? null : extractSplitPairModel(input.sku?.trim() ?? null);
+  if (pairFromSku) return pairFromSku;
+
+  // Codes written with "/" in the title: pairs (indoor/outdoor) collapse to
+  // their base; model + short variant suffix (`TAC-12CSDI/BWH`) stay joined so
+  // the variant code (`BWH`) is never truncated away.
+  for (const match of input.title.matchAll(TITLE_SPLIT_CODE_RE)) {
+    const raw = `${match[1]}/${match[2]}`;
+    const pair = extractSplitPairModel(raw);
+    if (pair) return pair;
+    const suffix = match[2] ?? "";
+    // 2-letter suffixes are country codes (Samsung "…/AP"), not variants:
+    // joining them broke cross-store keys, so only 3-5 char variant codes
+    // (`BWH`, `BWG`, `SZG`) are kept as part of the model.
+    if (
+      looksLikeModelToken(match[1] ?? "") &&
+      suffix.length >= 3 &&
+      suffix.length <= 5 &&
+      looksLikeModelToken(raw)
+    ) {
+      return raw;
+    }
+  }
+
   const brandToken = normalizeToken(
     extractPanamaBrand(input.title, input.vendor ?? null) ?? input.vendor ?? ""
   );
@@ -241,9 +310,27 @@ export function extractCapacityCuFt(title: string): number | null {
 
 export function extractBtu(title: string): number | null {
   const match = title.match(/(\d{1,2}[.,]?\d{3}|\d{4,5})\s*(?:btu|btus)\b/i);
-  if (!match?.[1]) return null;
-  const value = Number.parseInt(match[1].replace(/[.,]/g, ""), 10);
-  return Number.isFinite(value) ? value : null;
+  if (match?.[1]) {
+    const value = Number.parseInt(match[1].replace(/[.,]/g, ""), 10);
+    if (Number.isFinite(value)) return value;
+  }
+  // "12K BTU" / "12k btus" / "12k-btu" / "12K-BTUs"
+  const kilo = title.match(/(\d{1,2})\s?K\s?(?:-?\s?)?(?:BTU|BTUS)\b/i);
+  if (kilo?.[1]) {
+    const value = Number.parseInt(kilo[1], 10) * 1000;
+    if (Number.isFinite(value) && value > 0) return value;
+  }
+  return null;
+}
+
+/** SEER efficiency: `SEER 28`, `SEER: 27.5`, `28 SEER` → 28 / 27.5. */
+export function extractSeer(title: string): number | null {
+  const normalized = title.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const forward = normalized.match(/SEER\s*[:=]?\s*(\d{1,2}(?:[.,]\d)?)/i);
+  const raw = forward?.[1] ?? normalized.match(/(\d{1,2}(?:[.,]\d)?)\s*SEER/i)?.[1];
+  if (!raw) return null;
+  const value = Number.parseFloat(raw.replace(",", "."));
+  return Number.isFinite(value) && value > 0 ? value : null;
 }
 
 /**
@@ -267,6 +354,7 @@ const BRAND_FAMILIES: Array<[RegExp, string]> = [
   [/\b(powershot|pixma|eos\b)/i, "Canon"],
   [/\becotank\b/i, "Epson"],
   [/\b(air\s?fryer\s+ninja|licuadora[^|]{0,40}ninja)\b/i, "Ninja"],
+  [/\b(breezein|savein)\b/i, "TCL"],
 ];
 
 /** Infers the manufacturer from a model-family word when the brand is absent. */
@@ -575,13 +663,17 @@ function strictSignature(
   options: { hasBrand: boolean; storeSlug?: string }
 ): string {
   const noise = new Set([...UNIT_AND_SPEC_NOISE].map((token) => token.toLowerCase()));
+  // The brand is already the key prefix: repeating it inside the core would
+  // duplicate it (`tcl::tcl-aire-...`) without adding any identity.
+  const brandWords = new Set(brandSlug.split("-").filter((word) => word.length > 0));
   const tokens = slugify(title)
     .split("-")
     .filter(
       (token) =>
         (token.length >= 2 || /^\d+$/.test(token)) &&
         !SIGNATURE_STOPWORDS.has(token) &&
-        !noise.has(token)
+        !noise.has(token) &&
+        !brandWords.has(token)
     )
     .slice(0, 12);
 
@@ -666,7 +758,7 @@ export function deriveIdentity(input: IdentityInput): ParsedIdentity {
       ? "accesorios"
       : classified;
   const brand = extractPanamaBrand(input.title, input.vendor ?? null);
-  const hinted = input.modelNumber?.trim();
+  const hinted = extractSplitPairModel(input.modelNumber?.trim() ?? null) ?? input.modelNumber?.trim();
   const modelNumber =
     hinted && looksLikeModelToken(hinted) ? normalizeToken(hinted) : extractTrustedModel(input);
   const brandSlug = slugify(brand ?? input.vendor ?? "generic") || "generic";
@@ -674,6 +766,7 @@ export function deriveIdentity(input: IdentityInput): ParsedIdentity {
   const disc = variantDiscriminators(input.title, category);
   const gtin = normalizeGtin(input.gtin ?? null);
   const color = extractColor(input.title);
+  const seer = extractSeer(input.title);
 
   const sharedMatchKey = buildMatchKey({
     title: input.title,
@@ -692,6 +785,8 @@ export function deriveIdentity(input: IdentityInput): ParsedIdentity {
     capacityKg: disc.capacityKg,
     capacityCuFt: disc.capacityCuFt,
     btu: disc.btu,
+    seer,
+    seerTier: seer === null ? null : Math.round(seer),
     color,
     gtin,
     sharedMatchKey,
@@ -714,7 +809,7 @@ export function deriveIdentity(input: IdentityInput): ParsedIdentity {
     matchKey = galaxyKey;
     strategy = "family";
   } else if (modelNumber) {
-    const modelSlug = slugify(modelNumber);
+    const modelSlug = canonicalModelSlug(modelNumber);
     matchKey = `${brandSlug}::${modelSlug}${suffix ? `-${suffix}` : ""}`.slice(0, 180);
     strategy = "model";
   } else {

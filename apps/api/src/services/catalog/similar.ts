@@ -57,14 +57,60 @@ function extractScreenInches(
   return match ? Number(match[1]) : null;
 }
 
-function extractBtu(
+export function extractBtu(
   title: string,
   specs: Record<string, unknown> | null
 ): number | null {
   const fromSpecs = asNumber(specs?.btu);
   if (fromSpecs !== null) return fromSpecs;
-  const match = title.match(/\b(9|12|18|24),?000\s*btu/i);
-  return match ? Number(match[1]) * 1000 : null;
+
+  // "12K BTU" / "12 k btu"
+  const kiloBtu = title.match(/\b(\d{1,2})\s*k\s*b\.?\s*t\.?\s*u\b/i);
+  if (kiloBtu?.[1]) return Number(kiloBtu[1]) * 1000;
+
+  // "12,000 BTU" / "12.000 BTU" / "12000BTU" / "18,000 Btu"
+  const explicit = title.match(/\b(\d{1,5})(?:[.,](\d{3}))?\s*b\.?\s*t\.?\s*u\b/i);
+  if (explicit?.[1]) {
+    const whole = Number(explicit[1]);
+    return explicit[2] ? whole * 1000 + Number(explicit[2]) : whole;
+  }
+
+  // Abreviatura suelta ("12K", "24K"): sólo con contexto de aire acondicionado,
+  // para no confundir 4K/8K de televisores con capacidades BTU.
+  if (/\b(aire|acondicionado|split|inverter|minisplit|mini\s*split)\b/i.test(title)) {
+    const kilo = title.match(/\b(9|12|18|24|30|36|48|60)\s*k\b/i);
+    if (kilo?.[1]) return Number(kilo[1]) * 1000;
+  }
+
+  return null;
+}
+
+/**
+ * SEER (eficiencia energética) — clave para distinguir un 12,000 BTU SEER 28
+ * de un 12,000 BTU SEER 17 del mismo tamaño. Acepta `SEER 28`, `SEER 27.5`,
+ * `28 SEER` y `specs.seer`.
+ */
+export function extractSeer(
+  title: string,
+  specs: Record<string, unknown> | null
+): number | null {
+  const fromSpecs = asNumber(specs?.seer);
+  if (fromSpecs !== null) return fromSpecs;
+  const match = title.match(/\bseer\s*[:\-]?\s*(\d{1,2}(?:[.,]\d+)?)\b/i);
+  if (match?.[1]) return asNumber(match[1]);
+  const reversed = title.match(/\b(\d{1,2}(?:[.,]\d+)?)\s*seer\b/i);
+  return reversed?.[1] ? asNumber(reversed[1]) : null;
+}
+
+/** Modelo normalizado para comparar gemelos entre tiendas. */
+function normalizedModel(model: string | null): string | null {
+  if (!model) return null;
+  const compact = model
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+  return compact.length >= 5 ? compact : null;
 }
 
 function extractCapacityKg(
@@ -118,6 +164,19 @@ const SUBTYPES: Array<{ key: string; label: string; pattern: RegExp }> = [
   { key: "router", label: "Router", pattern: /\brouter\b/i },
   { key: "ssd", label: "SSD", pattern: /\bssd\b/i },
   { key: "ups", label: "UPS", pattern: /\bups\b|no.?break/i },
+  // Aires acondicionados: el subtipo evita recomendar un portátil/ventana como
+  // gemelo de un split de pared (ambos son "12,000 BTU").
+  { key: "split", label: "Split", pattern: /\bsplit\b/i },
+  {
+    key: "aire-portatil",
+    label: "Aire portátil",
+    pattern: /\baire\b.*\bport[aá]til|\bport[aá]til\b.*\bbtu\b/i,
+  },
+  {
+    key: "aire-ventana",
+    label: "Aire de ventana",
+    pattern: /\bventana\b.*\bbtu\b|\baire\b.*\bventana\b/i,
+  },
   {
     key: "celular",
     label: "Celular",
@@ -279,10 +338,13 @@ export async function findSimilarProducts(
   const targetSubtype = extractSubtype(target.canonicalName, target.specs);
   const targetScreen = extractScreenInches(target.canonicalName, target.specs);
   const targetBtu = extractBtu(target.canonicalName, target.specs);
+  const targetSeer = extractSeer(target.canonicalName, target.specs);
+  const targetModel = normalizedModel(target.modelNumber);
   const targetKg = extractCapacityKg(target.canonicalName, target.specs);
   const targetCuFt = extractCapacityCuFt(target.canonicalName, target.specs);
 
   const scored: SimilarProductDTO[] = [];
+  const rawScores = new Map<string, number>();
   for (const candidate of candidates) {
     const listingRows = candidateListingRows.get(candidate.id) ?? [];
     const cheapest = listingRows[0];
@@ -309,29 +371,41 @@ export async function findSimilarProducts(
       matchReasons.push(`Misma marca (${candidate.brand})`);
     }
 
-    // +25 atributos técnicos compartidos (una vez, con todas las razones)
+    // +25 atributos técnicos compartidos (una vez, con todas las razones).
+    // Si la capacidad/tamaño discrepa (12k vs 18k BTU, 55" vs 65") no son
+    // "mismos atributos": el subtipo por sí solo no alcanza para el bonus.
     const attributeReasons: string[] = [];
     const candidateSubtype = extractSubtype(candidate.canonicalName, candidate.specs);
-    if (targetSubtype && candidateSubtype && targetSubtype.key === candidateSubtype.key) {
-      attributeReasons.push(`Mismo tipo: ${candidateSubtype.label}`);
-    }
+    const sameSubtype =
+      targetSubtype && candidateSubtype && targetSubtype.key === candidateSubtype.key;
     const candidateScreen = extractScreenInches(candidate.canonicalName, candidate.specs);
-    if (targetScreen !== null && candidateScreen === targetScreen) {
-      attributeReasons.push(`Mismo tamaño (${candidateScreen}")`);
-    }
     const candidateBtu = extractBtu(candidate.canonicalName, candidate.specs);
-    if (targetBtu !== null && candidateBtu === targetBtu) {
-      attributeReasons.push(
-        `Misma capacidad (${candidateBtu.toLocaleString("en-US")} BTU)`
-      );
-    }
     const candidateKg = extractCapacityKg(candidate.canonicalName, candidate.specs);
-    if (targetKg !== null && candidateKg === targetKg) {
-      attributeReasons.push(`Misma capacidad (${candidateKg} kg)`);
-    }
     const candidateCuFt = extractCapacityCuFt(candidate.canonicalName, candidate.specs);
-    if (targetCuFt !== null && candidateCuFt === targetCuFt) {
-      attributeReasons.push(`Misma capacidad (${candidateCuFt} pies cúbicos)`);
+    const capacityMismatch =
+      (targetBtu !== null && candidateBtu !== null && targetBtu !== candidateBtu) ||
+      (targetScreen !== null && candidateScreen !== null && targetScreen !== candidateScreen) ||
+      (targetKg !== null && candidateKg !== null && targetKg !== candidateKg) ||
+      (targetCuFt !== null && candidateCuFt !== null && targetCuFt !== candidateCuFt);
+
+    if (!capacityMismatch) {
+      if (sameSubtype) {
+        attributeReasons.push(`Mismo tipo: ${candidateSubtype.label}`);
+      }
+      if (targetScreen !== null && candidateScreen === targetScreen) {
+        attributeReasons.push(`Mismo tamaño (${candidateScreen}")`);
+      }
+      if (targetBtu !== null && candidateBtu === targetBtu) {
+        attributeReasons.push(
+          `Misma capacidad (${candidateBtu.toLocaleString("en-US")} BTU)`
+        );
+      }
+      if (targetKg !== null && candidateKg === targetKg) {
+        attributeReasons.push(`Misma capacidad (${candidateKg} kg)`);
+      }
+      if (targetCuFt !== null && candidateCuFt === targetCuFt) {
+        attributeReasons.push(`Misma capacidad (${candidateCuFt} pies cúbicos)`);
+      }
     }
     if (attributeReasons.length > 0) {
       score += 25;
@@ -358,7 +432,39 @@ export async function findSimilarProducts(
       matchReasons.push("Rango de precio similar");
     }
 
+    // +10 misma clase de eficiencia (SEER 27.5 vs SEER 28 ≠ SEER 17): es lo que
+    // separa un 12,000 BTU BreezeIn de un 12,000 BTU básico del mismo tamaño.
+    const candidateSeer = extractSeer(candidate.canonicalName, candidate.specs);
+    if (
+      targetSeer !== null &&
+      candidateSeer !== null &&
+      Math.abs(targetSeer - candidateSeer) <= 1.5
+    ) {
+      score += 10;
+      matchReasons.push(`Eficiencia similar (SEER ${candidateSeer})`);
+    }
+
+    // +15 mismo modelo en otra tienda (TAC12CSDI vs TAC12CSDIBWH: prefijo ≥ 7).
+    // Garantiza que el gemelo real entre tiendas quede al principio del top-8.
+    const candidateModel = normalizedModel(candidate.modelNumber);
+    if (
+      targetModel &&
+      candidateModel &&
+      !targetStoreSlugs.includes(bestStoreSlug) &&
+      (candidateModel === targetModel ||
+        candidateModel.startsWith(targetModel) ||
+        targetModel.startsWith(candidateModel))
+    ) {
+      score += 15;
+      matchReasons.push("Mismo modelo en otra tienda");
+    }
+
     if (score <= 0) continue;
+
+    // El DTO muestra el score capado a 100 (contrato), pero el ORDEN usa el
+    // score crudo: si no, varios candidatos empatan en 100 y se pierde la
+    // prioridad del gemelo exacto (mismo BTU + mismo SEER + mismo modelo).
+    rawScores.set(candidate.id, score);
 
     scored.push({
       id: candidate.id,
@@ -387,7 +493,9 @@ export async function findSimilarProducts(
 
   // Diversidad de tiendas: máx ~3 por tienda, relajado solo cuando no hay
   // más candidatos; para rellenar se priorizan las tiendas menos usadas.
-  scored.sort((a, b) => b.similarityScore - a.similarityScore);
+  // Orden por score crudo (el DTO sigue exponiendo el score capado a 100).
+  const rawScoreOf = (item: SimilarProductDTO) => rawScores.get(item.id) ?? item.similarityScore;
+  scored.sort((a, b) => rawScoreOf(b) - rawScoreOf(a));
   const perStore = new Map<string, number>();
   const picked: SimilarProductDTO[] = [];
   const deferred: SimilarProductDTO[] = [];
@@ -414,7 +522,7 @@ export async function findSimilarProducts(
     }
   }
   return result
-    .sort((a, b) => b.similarityScore - a.similarityScore)
+    .sort((a, b) => rawScoreOf(b) - rawScoreOf(a))
     .slice(0, limit);
 }
 

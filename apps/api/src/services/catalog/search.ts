@@ -50,9 +50,11 @@ import {
   type ProductRowLite,
   type ScrapeRunDTO,
   type SearchMetaDTO,
+  type SearchPlan,
   type SqlCondition,
   type StatsColumnSet,
 } from "./shared";
+import { relaxSearchPlan } from "./search-intent";
 import { findSimilarProducts } from "./similar";
 import { computePriceInsight } from "./insights";
 
@@ -77,11 +79,14 @@ export async function searchProducts(
     return agg ? qb.innerJoin(agg, eq(agg.productId, products.id)) : qb;
   };
 
-  // Helper de filtros rápidos cuando ya prefiltramos por `matchedBaseIds`
+  // Helper de filtros rápidos cuando ya prefiltramos por `matchedBaseIds`.
+  // `plan`/`opts` permiten reutilizar el MISMO plan (incluido el relajado) en
+  // las facetas y el total cuando el conjunto no cabe en `matchedBaseIds`.
   const buildFacetedWhere = (
     matchedBaseIds: string[] | null,
     override: Partial<ProductSearchQuery>,
-    usedFuzzy: boolean
+    plan: SearchPlan | null,
+    opts: { fuzzy?: boolean } = {}
   ) => {
     if (matchedBaseIds !== null) {
       const fastConds = buildConditions(
@@ -105,14 +110,21 @@ export async function searchProducts(
     const conds = buildConditions(
       { ...query, ...override },
       stats,
-      searchPlan,
-      { fuzzy: usedFuzzy }
+      plan,
+      opts
     );
     return conds.length > 0 ? and(...conds) : undefined;
   };
 
   let matchedBaseIds: string[] | null = null;
   let usedFuzzy = false;
+  let relaxed = false;
+  /**
+   * Plan efectivo para recomputar condiciones cuando el conjunto de candidatos
+   * excede 3000 ids (facetas y total). Arranca en el plan estricto y puede
+   * degradarse a relajado.
+   */
+  let activePlan: SearchPlan | null = searchPlan;
 
   // Cuando hay búsqueda textual (`q`), evaluamos el predicado textual (regex/unaccent/EXISTS)
   // UNA sola vez para obtener los IDs candidatos base (sin category/brand/store), y reutilizamos
@@ -155,6 +167,27 @@ export async function searchProducts(
       }
     }
 
+    // Último recurso: una búsqueda humana verbosa ("aire acondicionado tcl
+    // 12000 btu inverter wifi") nunca debe caer en 0. Si estricto + fuzzy
+    // fallaron y quedan >= 3 tokens, descartamos modificadores genéricos (btu,
+    // inverter, split, seer, r32…) conservando marca/modelo/capacidad o concepto.
+    if (candidateIds.length === 0 && searchPlan.remainingTokens.length >= 3) {
+      const relaxedPlan = relaxSearchPlan(searchPlan);
+      if (relaxedPlan) {
+        const relaxedConds = buildConditions(baseQueryNoFacets, stats, relaxedPlan);
+        const relaxedWhere =
+          relaxedConds.length > 0 ? and(...relaxedConds) : undefined;
+        const relaxedIdRows: Array<{ id: string }> = await baseQuery({
+          id: products.id,
+        }).where(relaxedWhere);
+        if (relaxedIdRows.length > 0) {
+          candidateIds = relaxedIdRows.map((row) => row.id);
+          activePlan = relaxedPlan;
+          relaxed = true;
+        }
+      }
+    }
+
     // Sin coincidencias tras estricto + fuzzy: retorno inmediato sin consultas extra
     if (candidateIds.length === 0) {
       trackSearchEvent(query.q, query.category ?? null, 0);
@@ -170,7 +203,7 @@ export async function searchProducts(
         comparableCount: 0,
         searchMeta: {
           normalizedQuery: searchPlan.normalizedQuery,
-          matchedVia: usedFuzzy ? "fuzzy" : searchPlan.matchedVia,
+          matchedVia: usedFuzzy || relaxed ? "fuzzy" : searchPlan.matchedVia,
           expandedTerms: searchPlan.expandedTerms,
         },
       };
@@ -182,21 +215,26 @@ export async function searchProducts(
     }
   }
 
-  const activeWhere = buildFacetedWhere(matchedBaseIds, {}, usedFuzzy);
+  const facetPlan = activePlan;
+  const facetOpts: { fuzzy?: boolean } = { fuzzy: usedFuzzy };
+  const activeWhere = buildFacetedWhere(matchedBaseIds, {}, facetPlan, facetOpts);
   const categoryFacetWhere = buildFacetedWhere(
     matchedBaseIds,
     { category: undefined },
-    usedFuzzy
+    facetPlan,
+    facetOpts
   );
   const brandFacetWhere = buildFacetedWhere(
     matchedBaseIds,
     { brand: undefined },
-    usedFuzzy
+    facetPlan,
+    facetOpts
   );
   const storeFacetWhere = buildFacetedWhere(
     matchedBaseIds,
     { store: undefined },
-    usedFuzzy
+    facetPlan,
+    facetOpts
   );
 
   // comparableCount exacto: productos con 2+ tiendas DISTINTAS en stock
@@ -302,7 +340,9 @@ export async function searchProducts(
   const searchMeta: SearchMetaDTO | undefined = searchPlan
     ? {
         normalizedQuery: searchPlan.normalizedQuery,
-        matchedVia: usedFuzzy ? "fuzzy" : searchPlan.matchedVia,
+        // El contrato público sólo admite exact|synonym|fuzzy: el fallback
+        // relajado se reporta como `fuzzy` (ambos son degradaciones).
+        matchedVia: usedFuzzy || relaxed ? "fuzzy" : searchPlan.matchedVia,
         expandedTerms: searchPlan.expandedTerms,
       }
     : undefined;
@@ -398,6 +438,11 @@ export async function getProductBySlug(
 
   const listingRows = await fetchListingRows([row.id]);
   const listingDTOs = buildListingDTOs(listingRows.get(row.id) ?? []);
+
+  // Ficha fantasma: el producto conserva stats materializadas pero ya no tiene
+  // ningún listing vivo (sus listings fueron reasignados o borrados). No debe
+  // servirse una página con precio inventado y cero tiendas → 404.
+  if (listingDTOs.length === 0) return null;
 
   const historyRows = await db
     .select({

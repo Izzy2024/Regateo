@@ -107,14 +107,27 @@ export function extractModelNumber(title: string, sku?: string | null): string |
     "BTU12",
   ]);
 
+  // Spec/noise codes that must never become a product model number.
+  const noisePattern =
+    /^R(?:32A?|410A?|290|600A|134A?|22)$|^\d{1,2}K$|^SEER\d+(?:[.,]\d+)?$|^(?:115V|230V|50HZ|60HZ)$|^T-?AI$/;
+
   for (const regex of modelPatterns) {
     const match = candidates.toUpperCase().match(regex);
-    if (match?.[1] && !ignored.has(match[1]) && match[1].length >= 5) {
+    if (match?.[1] && !ignored.has(match[1]) && !noisePattern.test(match[1]) && match[1].length >= 5) {
       return match[1];
     }
   }
 
   return null;
+}
+
+/** Canonical model slug with every separator stripped (`TAC-12CSDI/BWH` → `tac12csdibwh`). */
+export function canonicalModelSlug(model: string): string {
+  return model
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
 }
 
 function normalizeForClassify(value: string): string {
@@ -275,7 +288,7 @@ export function buildMatchKey(input: {
   const brand = (input.brand ?? extractBrand(input.title) ?? "generic").toLowerCase().trim();
   const model = input.modelNumber ?? extractModelNumber(input.title);
   if (model) {
-    return `${slugify(brand)}::${slugify(model)}`;
+    return `${slugify(brand)}::${canonicalModelSlug(model)}`;
   }
 
   // Fallback normalized token signature for cross-store title matching

@@ -125,7 +125,13 @@ export async function refreshProductAggregates(productIds?: string[]): Promise<n
         savings_percent = 0,
         store_discount_cents = 0,
         store_discount_percent = 0
-      WHERE p.best_price_cents IS NULL
+      WHERE NOT EXISTS (SELECT 1 FROM store_listings sl WHERE sl.product_id = p.id)
+        AND (
+          p.best_price_cents IS NULL
+          OR p.best_price_cents <> 0
+          OR p.store_count <> 0
+          OR p.in_stock_count <> 0
+        )
       ${productsFilter}
       RETURNING 1
     )
