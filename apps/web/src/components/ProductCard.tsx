@@ -15,6 +15,7 @@ import {
   formatUsd,
   formatUsdWhole,
   getCategoryShortLabel,
+  hasVerifiedSavings,
 } from "@/lib/utils";
 import { useFilterStore } from "@/store/useFilterStore";
 import { CategoryIcon } from "./CategoryIcon";
@@ -81,11 +82,7 @@ export const ProductCard = memo(function ProductCard({
     product.bestStore?.url ?? bestListing?.url,
     "card"
   );
-  // Ahorro real entre tiendas: exige 2+ tiendas y un porcentaje creíble (nunca >99%)
-  const hasCrossStoreSavings =
-    product.storeCount >= 2 &&
-    product.savingsCents > 0 &&
-    product.savingsPercent <= 99;
+  const hasCrossStoreSavings = hasVerifiedSavings(product);
   // Descuento anunciado por la tienda ganadora sobre su propio precio "antes" (tope 65%)
   const hasStoreDiscount =
     product.storeCount <= 1 &&

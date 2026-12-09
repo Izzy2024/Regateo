@@ -115,3 +115,16 @@ export function getDomainLabel(url: string): string {
     return url;
   }
 }
+
+// Ahorro real entre tiendas: 2+ tiendas, al menos $1 y un porcentaje creíble (nunca >99%)
+export function hasVerifiedSavings(product: {
+  storeCount: number;
+  savingsCents: number;
+  savingsPercent: number;
+}): boolean {
+  return (
+    product.storeCount >= 2 &&
+    product.savingsCents >= 100 &&
+    product.savingsPercent <= 99
+  );
+}

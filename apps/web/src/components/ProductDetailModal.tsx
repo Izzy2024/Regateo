@@ -46,6 +46,7 @@ import {
   getCategoryLabel,
   getCategoryShortLabel,
   getDomainLabel,
+  hasVerifiedSavings,
 } from "@/lib/utils";
 import { useFilterStore } from "@/store/useFilterStore";
 import { CategoryIcon } from "./CategoryIcon";
@@ -622,12 +623,9 @@ export function ProductDetailModal() {
   const handleShareWhatsApp = () => {
     if (!product) return;
     const shareUrl = `${window.location.origin}/?producto=${product.slug}`;
-    const savingsSuffix =
-      product.storeCount >= 2 &&
-      product.savingsCents > 0 &&
-      product.savingsPercent <= 99
-        ? ` (ahorras ${formatUsd(product.savingsCents)} entre tiendas)`
-        : "";
+    const savingsSuffix = hasVerifiedSavings(product)
+      ? ` (ahorras ${formatUsd(product.savingsCents)} entre tiendas)`
+      : "";
     const text = `${product.canonicalName} por ${formatUsd(
       product.bestPriceCents
     )} en ${product.bestStore?.name ?? "Panamá"}${savingsSuffix}. Compara precios en Regateo: ${shareUrl}`;
@@ -754,9 +752,7 @@ export function ProductDetailModal() {
                         <span className="font-price text-3xl font-bold text-[#047857]">
                           {formatUsd(product.bestPriceCents)}
                         </span>
-                        {product.storeCount >= 2 &&
-                        product.savingsCents > 0 &&
-                        product.savingsPercent <= 99 ? (
+                        {hasVerifiedSavings(product) ? (
                           <Badge variant="savings" className="font-mono tabular-nums">
                             Ahorras {formatUsd(product.savingsCents)} (-
                             {product.savingsPercent}%) entre tiendas

@@ -9,20 +9,12 @@ import {
 } from "lucide-react";
 import { useMemo } from "react";
 import { buildOutboundUrl, fetchBuyingGuides } from "@/lib/api";
-import { cn, formatShortDateEs, formatUsd } from "@/lib/utils";
+import { cn, formatShortDateEs, formatUsd, hasVerifiedSavings } from "@/lib/utils";
 import { useFilterStore } from "@/store/useFilterStore";
 import { BlurFade } from "./magicui/blur-fade";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Skeleton } from "./ui/skeleton";
-
-function hasVerifiedSavings(product: ProductSummaryDTO): boolean {
-  return (
-    product.storeCount >= 2 &&
-    product.savingsCents > 0 &&
-    product.savingsPercent <= 99
-  );
-}
 
 function GuideProductRow({
   product,
