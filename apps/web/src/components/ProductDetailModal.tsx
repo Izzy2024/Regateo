@@ -1335,9 +1335,9 @@ export function ProductDetailModal() {
                               <button
                                 type="button"
                                 onClick={() => openProduct(item.slug)}
-                                className="mt-1 line-clamp-2 text-left text-[13px] leading-snug font-bold text-[#111315] transition-colors hover:text-[#E64825] cursor-pointer"
+                                className="mt-1 block w-full text-left text-[13px] leading-snug font-bold text-[#111315] transition-colors hover:text-[#E64825] cursor-pointer"
                               >
-                                {item.canonicalName}
+                                <span className="line-clamp-2">{item.canonicalName}</span>
                               </button>
 
                               {item.matchReasons.length > 0 ? (

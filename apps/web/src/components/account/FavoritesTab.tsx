@@ -112,9 +112,9 @@ function FavoriteCard({
           <button
             type="button"
             onClick={() => onOpenProduct(product.slug)}
-            className="mt-0.5 line-clamp-2 text-left text-[14px] leading-snug font-bold tracking-[-0.015em] text-[#111315] transition-colors hover:text-[#E64825] cursor-pointer"
+            className="mt-0.5 block w-full text-left text-[14px] leading-snug font-bold tracking-[-0.015em] text-[#111315] transition-colors hover:text-[#E64825] cursor-pointer"
           >
-            {product.canonicalName}
+            <span className="line-clamp-2">{product.canonicalName}</span>
           </button>
         </div>
       </div>

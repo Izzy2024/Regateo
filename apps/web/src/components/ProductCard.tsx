@@ -243,9 +243,9 @@ export const ProductCard = memo(function ProductCard({
         <button
           type="button"
           onClick={() => openProduct(product.slug)}
-          className="mt-1.5 line-clamp-2 text-left text-[15px] leading-[1.32] font-bold tracking-[-0.015em] text-[#111315] transition-colors hover:text-[#E64825] cursor-pointer"
+          className="mt-1.5 block w-full text-left text-[15px] leading-[1.32] font-bold tracking-[-0.015em] text-[#111315] transition-colors hover:text-[#E64825] cursor-pointer"
         >
-          {product.canonicalName}
+          <span className="line-clamp-2">{product.canonicalName}</span>
         </button>
 
         <div
