@@ -41,7 +41,7 @@ function GuideProductRow({
   const savings = hasVerifiedSavings(product);
 
   return (
-    <article className="flex flex-wrap items-center gap-3 rounded-xl border border-[#E7E5DF] bg-white p-3.5 sm:flex-nowrap">
+    <article className="flex flex-wrap items-center gap-3 rounded-xl border border-[#E7E5DF] bg-white p-3.5 md:flex-nowrap">
       <span
         className={cn(
           "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-mono text-sm font-extrabold tabular-nums",
@@ -54,13 +54,13 @@ function GuideProductRow({
         #{rank}
       </span>
 
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-[calc(100%-3rem)] md:basis-0">
         <button
           type="button"
           onClick={() => onOpenProduct(product.slug)}
-          className="line-clamp-2 text-left text-[14px] leading-snug font-bold tracking-[-0.015em] text-[#111315] transition-colors hover:text-[#E64825] cursor-pointer"
+          className="block w-full text-left text-[14px] leading-snug font-bold tracking-[-0.015em] text-[#111315] transition-colors hover:text-[#E64825] cursor-pointer"
         >
-          {product.canonicalName}
+          <span className="line-clamp-2">{product.canonicalName}</span>
         </button>
         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[#666D7C]">
           {product.bestStore ? (
@@ -92,7 +92,7 @@ function GuideProductRow({
         </div>
       </div>
 
-      <div className="shrink-0 text-right">
+      <div className="shrink-0 text-left md:text-right">
         <span className="block text-[10px] font-semibold text-[#666D7C]">
           Mejor precio
         </span>
@@ -101,7 +101,7 @@ function GuideProductRow({
         </span>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div className="ml-auto flex shrink-0 items-center gap-1.5 md:ml-0">
         <Button variant="outline" size="sm" onClick={() => onOpenProduct(product.slug)}>
           Ver comparador
         </Button>
