@@ -231,7 +231,7 @@ function ShoppingListCard({
                 key={item.id}
                 className="flex flex-wrap items-center justify-between gap-3 p-3 transition-colors hover:bg-[#FAFAF7]"
               >
-                <div className="flex min-w-0 flex-1 items-center gap-3">
+                <div className="flex min-w-0 flex-1 basis-full items-center gap-3 md:basis-0">
                   <button
                     type="button"
                     onClick={() => onOpenProduct(item.product.slug)}
@@ -248,9 +248,9 @@ function ShoppingListCard({
                     <button
                       type="button"
                       onClick={() => onOpenProduct(item.product.slug)}
-                      className="line-clamp-1 text-left text-[13px] font-bold text-[#111315] hover:text-[#E64825] cursor-pointer"
+                      className="block w-full text-left text-[13px] font-bold text-[#111315] hover:text-[#E64825] cursor-pointer"
                     >
-                      {item.product.canonicalName}
+                      <span className="line-clamp-1">{item.product.canonicalName}</span>
                     </button>
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[#525866]">
                       <span className="rounded bg-[#F4F3EE] px-1.5 py-0.5 font-mono font-semibold text-[#111315]">
@@ -274,7 +274,7 @@ function ShoppingListCard({
                   </div>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2.5">
+                <div className="ml-auto flex shrink-0 items-center gap-2.5">
                   <span className="font-price text-sm font-bold text-[#047857]">
                     {formatUsd(subtotal)}
                   </span>

@@ -111,7 +111,7 @@ function AlertCard({
       )}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-1 items-start gap-3">
+        <div className="flex min-w-0 flex-1 basis-full items-start gap-3 md:basis-0">
           <button
             type="button"
             onClick={() => onOpenProduct(alert.product.slug)}
@@ -150,15 +150,15 @@ function AlertCard({
             <button
               type="button"
               onClick={() => onOpenProduct(alert.product.slug)}
-              className="mt-1 line-clamp-2 text-left text-sm font-bold text-[#111315] hover:text-[#E64825] cursor-pointer"
+              className="mt-1 block w-full text-left text-sm font-bold text-[#111315] hover:text-[#E64825] cursor-pointer"
             >
-              {alert.product.canonicalName}
+              <span className="line-clamp-2">{alert.product.canonicalName}</span>
             </button>
           </div>
         </div>
 
         {/* Inline Actions */}
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
           <Button
             variant="outline"
             size="xs"

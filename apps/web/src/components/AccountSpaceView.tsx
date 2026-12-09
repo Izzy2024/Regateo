@@ -249,9 +249,9 @@ export function AccountSpaceView() {
                         <button
                           type="button"
                           onClick={() => openProduct(item.slug)}
-                          className="line-clamp-1 text-left text-xs font-bold text-[#111315] hover:text-[#E64825] cursor-pointer"
+                          className="block w-full text-left text-xs font-bold text-[#111315] hover:text-[#E64825] cursor-pointer"
                         >
-                          {item.canonicalName}
+                          <span className="line-clamp-1">{item.canonicalName}</span>
                         </button>
                         <div className="mt-0.5 flex items-center gap-1.5 text-xs">
                           <span className="font-price font-bold text-[#047857]">
