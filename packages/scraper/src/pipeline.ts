@@ -36,7 +36,7 @@ export interface RunScrapePipelineOptions {
   quiet?: boolean;
 }
 
-const DEFAULT_MAX_PER_STORE = 5000;
+const DEFAULT_MAX_PER_STORE = 8000;
 const HARD_MAX_PER_STORE = 20_000;
 const ENRICH_LIMIT = Number(process.env.SCRAPE_ENRICH_LIMIT ?? 80);
 const STORE_TIMEOUT_MS = Number(process.env.SCRAPE_STORE_TIMEOUT_MS ?? 15 * 60 * 1000);
@@ -157,6 +157,7 @@ async function runSingleStore(
       const result = await withIngestLock(() =>
         ingestScrapedItems(store.slug, items, adapter.engine, {
           signal: controller.signal,
+          maxPerStore: options.maxPerStore,
         })
       );
       itemsUpserted = result.itemsUpserted;

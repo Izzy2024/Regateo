@@ -238,7 +238,7 @@ export async function ingestScrapedItems(
   storeSlug: string,
   items: RawScrapedItem[],
   engine: ScrapeEngine,
-  options: { signal?: AbortSignal } = {}
+  options: { signal?: AbortSignal; maxPerStore?: number } = {}
 ): Promise<IngestResult> {
   const [storeRow] = await db
     .select({ id: stores.id })
@@ -623,10 +623,19 @@ export async function ingestScrapedItems(
   }
 
   // ---- Mark retired / sold-out listings -----------------------------------
+  const hitCap = Boolean(
+    options.maxPerStore && items.length >= Math.floor(options.maxPerStore * 0.98)
+  );
   const healthyRun =
-    items.length >= 50 && (previousListings === 0 || items.length >= previousListings * 0.6);
+    !hitCap &&
+    items.length >= 50 &&
+    (previousListings === 0 || items.length >= previousListings * 0.6);
 
-  if (!healthyRun && items.length >= 50 && previousListings > 0) {
+  if (hitCap) {
+    console.warn(
+      `  ⚠️  ${storeSlug}: corrida alcanzó el tope maxPerStore (${items.length}/${options.maxPerStore}); no se marcan agotados`
+    );
+  } else if (!healthyRun && items.length >= 50 && previousListings > 0) {
     console.warn(
       `  ⚠️  ${storeSlug}: corrida incompleta (${items.length}/${previousListings} listings, <60%); no se marcan agotados`
     );
@@ -639,6 +648,7 @@ export async function ingestScrapedItems(
       seenExternalIds.map((externalId) => sql`${externalId}`),
       sql`, `
     )}]::text[]`;
+    const staleCutoffIso = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
     const stale = await db
       .update(storeListings)
       .set({ inStock: false, updatedAt: now })
@@ -646,6 +656,7 @@ export async function ingestScrapedItems(
         and(
           eq(storeListings.storeId, storeId),
           eq(storeListings.inStock, true),
+          sql`${storeListings.lastCheckedAt} < ${staleCutoffIso}::timestamptz`,
           sql`${storeListings.externalId} <> ALL(${seenArray})`
         )
       )

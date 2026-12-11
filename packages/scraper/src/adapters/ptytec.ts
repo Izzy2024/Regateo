@@ -66,6 +66,11 @@ interface PtytecProduct {
   price_offer?: string | number | null;
   offer_percent?: number | null;
   stock?: number | null;
+  stocks?: Array<{
+    branch_id?: number;
+    branch_name?: string | null;
+    quantity?: number | null;
+  }> | null;
   image?: string | null;
   image_url?: string | null;
   main_image_url?: string | null;
@@ -106,7 +111,7 @@ async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T | null> 
   try {
     const payload = await fetchJson<PtytecResponse<T>>(`${apiBase()}/${path.replace(/^\/+/, "")}`, {
       timeoutMs: 25_000,
-      retries: 1,
+      retries: 2,
       signal,
       headers: {
         Accept: "application/json",
@@ -147,7 +152,28 @@ export function mapPtytecProduct(
       .sort((a, b) => b - a)[0] ?? null;
 
   const base = store.baseUrl.replace(/\/+$/, "");
-  const inStock = typeof product.stock === "number" ? product.stock > 0 : true;
+  const branchList = Array.isArray(product.stocks) ? product.stocks : [];
+  const branchStockSum = branchList.reduce(
+    (sum, branch) =>
+      sum + (typeof branch.quantity === "number" && branch.quantity > 0 ? branch.quantity : 0),
+    0
+  );
+  const availableBranches = branchList
+    .filter(
+      (branch): branch is { branch_name: string; quantity: number } =>
+        typeof branch.quantity === "number" &&
+        branch.quantity > 0 &&
+        typeof branch.branch_name === "string" &&
+        branch.branch_name.trim().length > 0
+    )
+    .map((branch) => branch.branch_name.trim());
+
+  const inStock =
+    branchList.length > 0
+      ? branchStockSum > 0 || (typeof product.stock === "number" && product.stock > 0)
+      : typeof product.stock === "number"
+        ? product.stock > 0
+        : true;
 
   const mapped: RawScrapedItem = {
     storeSlug: store.slug,
@@ -170,6 +196,7 @@ export function mapPtytecProduct(
       storeCategory: product.category_name ?? null,
       categoryId: product.category_id ?? null,
       stock: product.stock ?? null,
+      availableBranches,
       offerPercent: product.offer_percent ?? null,
     },
   };

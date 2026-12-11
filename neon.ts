@@ -43,7 +43,7 @@ export default defineConfig({
       env: {
         NODE_ENV: "production",
         CRON_STORES: { value: process.env.CRON_STORES, required: false },
-        CRON_MAX_PER_STORE: { value: process.env.CRON_MAX_PER_STORE ?? "3000", required: false },
+        CRON_MAX_PER_STORE: { value: process.env.CRON_MAX_PER_STORE ?? "8000", required: false },
         FIRECRAWL_API_KEY: { value: process.env.FIRECRAWL_API_KEY, required: false },
         RESEND_API_KEY: { value: process.env.RESEND_API_KEY, required: false },
         ALERTS_FROM_EMAIL: { value: process.env.ALERTS_FROM_EMAIL, required: false },

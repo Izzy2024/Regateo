@@ -66,6 +66,7 @@ export const PANAMA_STORES: PanamaStoreConfig[] = [
       "/collections/computadoras/products.json",
       "/collections/televisores/products.json",
       "/collections/linea-blanca/products.json",
+      "/collections/aires-acondicionados/products.json",
       "/collections/audio/products.json",
       "/collections/celulares/products.json",
       "/products.json",
@@ -339,7 +340,7 @@ export type CreatePriceAlertInput = z.infer<typeof createPriceAlertSchema>;
 export const reportWrongPriceSchema = z.object({
   productId: z.string().uuid(),
   listingId: z.string().uuid(),
-  reason: z.enum(["wrong-price", "out-of-stock", "wrong-match", "broken-link"]),
+  reason: z.enum(["wrong-price", "out-of-stock", "in-stock", "wrong-match", "broken-link"]),
   details: z.string().trim().max(300).optional(),
 });
 

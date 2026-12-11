@@ -71,7 +71,7 @@ describe("Panafoto mapGraphqlItem — TCL BreezeIn 155986", () => {
     expect(specs.linea_blanca_aire_btu).toBe("12,000 BTU");
   });
 
-  test("degrada bien si custom_attributesV2 está ausente", () => {
+  test("degrada bien si custom_attributesV2 está ausente o null por error parcial", () => {
     const sinAtributos = { ...PANAFOTO_155986, custom_attributesV2: undefined };
     const item = mapGraphqlItem(sinAtributos, PANAFOTO);
     expect(item).not.toBeNull();
@@ -80,6 +80,12 @@ describe("Panafoto mapGraphqlItem — TCL BreezeIn 155986", () => {
     expect(item.modelNumber).toBeNull();
     expect(item.productType).toBeNull();
     expect(item.priceCents).toBe(33995);
+
+    const conNull = { ...PANAFOTO_155986, custom_attributesV2: null };
+    const itemNull = mapGraphqlItem(conNull, PANAFOTO);
+    expect(itemNull).not.toBeNull();
+    expect(itemNull?.priceCents).toBe(33995);
+    expect(itemNull?.inStock).toBe(true);
   });
 });
 

@@ -95,7 +95,7 @@ async function pruneStaleListingsForHealthyStores(
     SET in_stock = false, updated_at = NOW()
     WHERE store_id IN (${storeIdList})
       AND in_stock = true
-      AND last_scraped_at < NOW() - INTERVAL '3 days'
+      AND last_checked_at < NOW() - INTERVAL '3 days'
   `);
   const markedOutOfStock = Number((oosRes as unknown as { count?: number }).count ?? 0);
 
@@ -103,7 +103,7 @@ async function pruneStaleListingsForHealthyStores(
   const delListingsRes = await db.execute(sql`
     DELETE FROM store_listings
     WHERE store_id IN (${storeIdList})
-      AND last_scraped_at < NOW() - INTERVAL '9 days'
+      AND last_checked_at < NOW() - INTERVAL '9 days'
   `);
   const deletedListings = Number((delListingsRes as unknown as { count?: number }).count ?? 0);
 
@@ -178,7 +178,7 @@ export default {
 
     const targetStores = parseStoresEnv();
     const maxPerStore = Math.min(
-      5000,
+      10000,
       Math.max(10, Number(process.env.CRON_MAX_PER_STORE ?? 8000))
     );
     const useFirecrawl = Boolean(process.env.FIRECRAWL_API_KEY?.trim());

@@ -134,7 +134,9 @@ ${withAttributes ? GRAPHQL_ATTRIBUTES_SELECTION : ""}
  * same query without the attributes selection instead of failing the scrape.
  */
 function isAttributesSchemaError(error: unknown): boolean {
-  return /custom_attributesV2/i.test(error instanceof Error ? error.message : String(error));
+  return /custom_attributesV2|internal server error/i.test(
+    error instanceof Error ? error.message : String(error)
+  );
 }
 
 /** Category url_paths worth indexing, in priority order for a comparison site. */
@@ -207,7 +209,8 @@ async function graphql<T>(
   store: PanamaStoreConfig,
   query: string,
   variables?: Record<string, unknown>,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  allowPartial?: (payload: T) => boolean
 ): Promise<T> {
   const payload = await postJson<T>(
     grapqhlUrl(store),
@@ -215,7 +218,7 @@ async function graphql<T>(
     { retries: 1, signal }
   );
   const errors = (payload as { errors?: Array<{ message?: string }> }).errors;
-  if (errors && errors.length > 0) {
+  if (errors && errors.length > 0 && !(allowPartial && allowPartial(payload))) {
     throw new Error(`GraphQL Panafoto: ${errors.map((error) => error.message).join("; ")}`);
   }
   return payload;
@@ -236,7 +239,15 @@ async function graphqlProducts(
   signal?: AbortSignal
 ): Promise<GraphqlProductsResponse> {
   try {
-    return await graphql<GraphqlProductsResponse>(store, queryWithAttributes, variables, signal);
+    return await graphql<GraphqlProductsResponse>(
+      store,
+      queryWithAttributes,
+      variables,
+      signal,
+      (payload) =>
+        Array.isArray(payload.data?.products?.items) &&
+        payload.data.products.items.length > 0
+    );
   } catch (error) {
     if (isAttributesSchemaError(error)) {
       return await graphql<GraphqlProductsResponse>(store, queryPlain, variables, signal);

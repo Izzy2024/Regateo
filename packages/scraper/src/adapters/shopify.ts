@@ -372,7 +372,8 @@ async function pageShopifyCatalog(
   collection: string | null,
   maxItems: number,
   context: AdapterContext,
-  maxPages = Number.POSITIVE_INFINITY
+  maxPages = Number.POSITIVE_INFINITY,
+  seenIds?: Set<string>
 ): Promise<RawScrapedItem[]> {
   const collected: RawScrapedItem[] = [];
   let emptyStreak = 0;
@@ -408,7 +409,13 @@ async function pageShopifyCatalog(
 
     for (const product of products) {
       const item = mapShopifyProduct(product, store);
-      if (item) collected.push(item);
+      if (!item) continue;
+      if (seenIds) {
+        if (seenIds.has(item.externalId)) continue;
+        seenIds.add(item.externalId);
+      }
+      collected.push(item);
+      if (collected.length >= maxItems) break;
     }
 
     if (page % 10 === 0) {
@@ -437,6 +444,7 @@ export function createShopifyAdapter(store: PanamaStoreConfig): StoreAdapter {
       // ---- Full catalog mode: sequential paging with polite 400 ms pauses. --
       if (fullMode) {
         const collected: RawScrapedItem[] = [];
+        const seenIds = new Set<string>();
         const targets = collections.length > 0 ? collections : [null];
 
         for (const collection of targets) {
@@ -445,7 +453,9 @@ export function createShopifyAdapter(store: PanamaStoreConfig): StoreAdapter {
             store,
             collection,
             context.maxPerStore - collected.length,
-            context
+            context,
+            Number.POSITIVE_INFINITY,
+            seenIds
           );
           collected.push(...items);
           context.log(
@@ -462,7 +472,8 @@ export function createShopifyAdapter(store: PanamaStoreConfig): StoreAdapter {
             null,
             remaining,
             context,
-            MAX_GLOBAL_PAGES
+            MAX_GLOBAL_PAGES,
+            seenIds
           );
           collected.push(...globalItems);
           context.log(

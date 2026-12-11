@@ -209,6 +209,66 @@ describe("mapEvisionHit", () => {
     expect(item?.inStock).toBe(false);
   });
 
+  test("oferta expirada (sale_end_ts pasado) usa precio de lista y marca saleExpired", () => {
+    const pastTs = Math.floor(Date.now() / 1000) - 86_400;
+    const item = mapEvisionHit(
+      {
+        ...TCL_HIT,
+        objectID: "26853",
+        price: 479.95,
+        sale_price: 359.95,
+        price_numeric: 359.95,
+        is_on_sale: true,
+        sale_end_ts: pastTs,
+      },
+      STORE,
+    );
+    expect(item?.priceCents).toBe(47_995);
+    expect(item?.originalPriceCents).toBeNull();
+    expect(item?.rawSpecs?.isOnSale).toBe(false);
+    expect(item?.rawSpecs?.saleExpired).toBe(true);
+  });
+
+  test("oferta futura (sale_start_ts futuro) usa precio de lista", () => {
+    const futureTs = Math.floor(Date.now() / 1000) + 86_400;
+    const item = mapEvisionHit(
+      {
+        ...TCL_HIT,
+        price: 499.95,
+        sale_price: 279.95,
+        price_numeric: 279.95,
+        is_on_sale: true,
+        sale_start_ts: futureTs,
+        sale_end_ts: futureTs + 86_400,
+      },
+      STORE,
+    );
+    expect(item?.priceCents).toBe(49_995);
+    expect(item?.originalPriceCents).toBeNull();
+    expect(item?.rawSpecs?.isOnSale).toBe(false);
+  });
+
+  test("oferta vigente (sale_end_ts futuro) conserva sale_price", () => {
+    const pastStart = Math.floor(Date.now() / 1000) - 86_400;
+    const futureEnd = Math.floor(Date.now() / 1000) + 86_400;
+    const item = mapEvisionHit(
+      {
+        ...TCL_HIT,
+        price: 479.95,
+        sale_price: 339.95,
+        price_numeric: 339.95,
+        is_on_sale: true,
+        sale_start_ts: pastStart,
+        sale_end_ts: futureEnd,
+      },
+      STORE,
+    );
+    expect(item?.priceCents).toBe(33_995);
+    expect(item?.originalPriceCents).toBe(47_995);
+    expect(item?.rawSpecs?.isOnSale).toBe(true);
+    expect(item?.rawSpecs?.saleExpired).toBe(false);
+  });
+
   test("descarta productos no publicados", () => {
     expect(
       mapEvisionHit({ ...TCL_HIT, status: { value: "draft", label: "Draft" } }, STORE),
@@ -385,6 +445,23 @@ describe("parseEvisionHtml", () => {
     expect(items.some((item) => item.externalId === "27981")).toBe(false);
     expect(items.every((item) => item.url.includes("/products/"))).toBe(true);
     expect(parseEvisionHtml(html, STORE, 1)).toHaveLength(1);
+  });
+
+  test("marca inStock=false cuando la tarjeta HTML dice Fuera de inventario", () => {
+    const oosCard = `
+      <div class="product-list-card">
+        <div class="plc-content">
+          <div class="plc-category"><a href="https://www.evisionstore.com/categorias/linea-blanca">Línea Blanca</a></div>
+          <h2 class="plc-title"><a href="https://www.evisionstore.com/products/tcl-split-12000">AIRE ACONDICIONADO TCL 12000BTU INVERTER TAC12CSDIBWG</a></h2>
+        </div>
+        <div class="plc-right">
+          <div class="product-price"><span data-bb-value="product-price">$499.95</span></div>
+          <span class="badge">Fuera de inventario</span>
+        </div>
+      </div>`;
+    const items = parseEvisionHtml(`<html><body>${oosCard}</body></html>`, STORE, 10);
+    expect(items).toHaveLength(1);
+    expect(items[0]?.inStock).toBe(false);
   });
 
   test("HTML vacío o basura devuelve lista vacía", () => {

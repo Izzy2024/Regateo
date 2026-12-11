@@ -61,12 +61,22 @@ import { Skeleton } from "./ui/skeleton";
 
 type SimilarFilter = "all" | "cheaper" | "other-stores";
 
-const REPORT_REASONS: Array<{
+const REPORT_REASONS_IN_STOCK: Array<{
   value: ReportWrongPriceInput["reason"];
   label: string;
 }> = [
   { value: "wrong-price", label: "Precio distinto en la tienda" },
   { value: "out-of-stock", label: "Está agotado" },
+  { value: "wrong-match", label: "No es el mismo modelo" },
+  { value: "broken-link", label: "Enlace roto" },
+];
+
+const REPORT_REASONS_OUT_OF_STOCK: Array<{
+  value: ReportWrongPriceInput["reason"];
+  label: string;
+}> = [
+  { value: "in-stock", label: "Sí hay stock en la tienda" },
+  { value: "wrong-price", label: "Precio distinto en la tienda" },
   { value: "wrong-match", label: "No es el mismo modelo" },
   { value: "broken-link", label: "Enlace roto" },
 ];
@@ -989,10 +999,15 @@ export function ProductDetailModal() {
 
             {/* Exact store price matrix */}
             <div>
-              <div className="mb-2.5 flex items-center justify-between gap-2">
-                <h3 className="text-[15px] font-bold tracking-[-0.015em] text-[#111315]">
-                  Matriz de precios por tienda ({sortedListings.length})
-                </h3>
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-[15px] font-bold tracking-[-0.015em] text-[#111315]">
+                    Matriz de precios por tienda ({sortedListings.length})
+                  </h3>
+                  <p className="text-[11px] text-[#666D7C]">
+                    Stock web — la disponibilidad puede variar por sucursal física
+                  </p>
+                </div>
                 <span className="text-xs text-[#666D7C]">
                   Ordenado de menor a mayor precio en USD
                 </span>
@@ -1076,10 +1091,15 @@ export function ProductDetailModal() {
                                   En stock
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1 text-xs font-medium text-[#666D7C]">
-                                  <XCircle className="h-3.5 w-3.5" />
-                                  Agotado
-                                </span>
+                                <div className="flex flex-col">
+                                  <span className="inline-flex items-center gap-1 text-xs font-medium text-[#666D7C]">
+                                    <XCircle className="h-3.5 w-3.5" />
+                                    Agotado
+                                  </span>
+                                  <span className="text-[10px] text-[#666D7C]">
+                                    Stock web · revisa sucursales
+                                  </span>
+                                </div>
                               )}
                               {listing.color ? (
                                 <span className="inline-flex items-center gap-1 rounded bg-[#F4F3EE] px-1.5 py-0.5 text-[10px] font-medium text-[#525866]">
@@ -1146,7 +1166,10 @@ export function ProductDetailModal() {
                                       ¿Precio o stock incorrecto en {listing.storeName}?
                                       Repórtalo:
                                     </span>
-                                    {REPORT_REASONS.map((reason) => (
+                                    {(listing.inStock
+                                      ? REPORT_REASONS_IN_STOCK
+                                      : REPORT_REASONS_OUT_OF_STOCK
+                                    ).map((reason) => (
                                       <button
                                         key={reason.value}
                                         type="button"

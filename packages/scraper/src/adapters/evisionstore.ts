@@ -1,6 +1,6 @@
 import type { PanamaStoreConfig } from "@regateo/shared";
 import { load } from "cheerio";
-import { BROWSER_HEADERS, fetchText, HttpError, postJson, sleep } from "../http";
+import { BROWSER_HEADERS, fetchText, HttpError, mapWithConcurrency, postJson, sleep } from "../http";
 import {
   dedupeItems,
   extractPanamaBrand,
@@ -77,11 +77,12 @@ const SMALL_BUDGET_MIN_PAGES = 2;
 const SMALL_BUDGET_MAX_PAGES = 4;
 /** Hard stop so a facet explosion can never turn into an endless run. */
 const MAX_TOTAL_REQUESTS = 400;
-/** HTML fallback (`/products?page=N`, 12 cards per page). */
-const HTML_PAGE_SIZE = 12;
+/** HTML fallback (`/products?page=N`, 30 cards per page). */
+const HTML_PAGE_SIZE = 30;
 const MAX_HTML_PAGES = 120;
 const HTML_PAGE_PAUSE_MS = 140;
 const MAX_EXTERNAL_ID_LENGTH = 160;
+const MAX_RECONCILE_ITEMS = 150;
 
 interface EvisionStockStatus {
   value?: string | null;
@@ -99,6 +100,8 @@ export interface EvisionAlgoliaHit {
   sale_price?: number | string | null;
   price_numeric?: number | string | null;
   is_on_sale?: boolean | null;
+  sale_start_ts?: number | null;
+  sale_end_ts?: number | null;
   image?: string | null;
   brand?: string | null;
   categories?: string[] | null;
@@ -229,13 +232,33 @@ export function normalizeEvisionBrand(value: string | null | undefined): string 
 }
 
 /** Current price: `price_numeric`, then the sale price, then the list price. */
-function pickPriceCents(hit: EvisionAlgoliaHit): {
+function pickPriceCents(
+  hit: EvisionAlgoliaHit,
+  nowSec = Math.floor(Date.now() / 1000),
+): {
   currentPriceCents: number | null;
   listPriceCents: number | null;
+  saleActive: boolean;
+  saleExpired: boolean;
 } {
   const priceNumericCents = parsePriceToCents(hit.price_numeric);
   const salePriceCents = parsePriceToCents(hit.sale_price);
   const listPriceCents = parsePriceToCents(hit.price);
+
+  const saleExpired =
+    typeof hit.sale_end_ts === "number" && hit.sale_end_ts > 0 && hit.sale_end_ts < nowSec;
+  const saleNotStarted =
+    typeof hit.sale_start_ts === "number" && hit.sale_start_ts > 0 && hit.sale_start_ts > nowSec;
+
+  if (saleExpired || saleNotStarted) {
+    const currentPriceCents = listPriceCents ?? priceNumericCents;
+    return {
+      currentPriceCents,
+      listPriceCents,
+      saleActive: false,
+      saleExpired,
+    };
+  }
 
   let currentPriceCents = priceNumericCents ?? listPriceCents ?? salePriceCents;
   if (
@@ -246,7 +269,17 @@ function pickPriceCents(hit: EvisionAlgoliaHit): {
     currentPriceCents = salePriceCents;
   }
 
-  return { currentPriceCents, listPriceCents };
+  const saleActive = Boolean(
+    hit.is_on_sale ||
+      (listPriceCents && currentPriceCents && listPriceCents > currentPriceCents),
+  );
+
+  return {
+    currentPriceCents,
+    listPriceCents,
+    saleActive,
+    saleExpired: false,
+  };
 }
 
 function specsFromHit(hit: EvisionAlgoliaHit): Record<string, unknown> | undefined {
@@ -295,7 +328,7 @@ export function mapEvisionHit(
   const url = buildEvisionProductUrl(store.baseUrl, hit.slug ?? hit.url);
   if (!url) return null;
 
-  const { currentPriceCents, listPriceCents } = pickPriceCents(hit);
+  const { currentPriceCents, listPriceCents, saleActive, saleExpired } = pickPriceCents(hit);
   if (!currentPriceCents) return null;
 
   const externalId = String(hit.objectID ?? hit.sku ?? hit.slug ?? "").trim();
@@ -325,7 +358,7 @@ export function mapEvisionHit(
     productType,
     priceCents: currentPriceCents,
     originalPriceCents:
-      listPriceCents && listPriceCents > currentPriceCents ? listPriceCents : null,
+      saleActive && listPriceCents && listPriceCents > currentPriceCents ? listPriceCents : null,
     currency: "USD",
     inStock: !isOutOfStock(hit),
     url,
@@ -338,7 +371,8 @@ export function mapEvisionHit(
       categories,
       listPrice: hit.price ?? null,
       salePrice: hit.sale_price ?? null,
-      isOnSale: Boolean(hit.is_on_sale),
+      isOnSale: saleActive,
+      saleExpired,
       stockLabel: typeof hit.stock_status === "object" ? (hit.stock_status?.label ?? null) : null,
       specs: specsFromHit(hit) ?? null,
     },
@@ -723,7 +757,7 @@ export function parseEvisionHtml(
       priceCents,
       originalPriceCents: oldPriceCents && oldPriceCents > priceCents ? oldPriceCents : null,
       currency: "USD",
-      inStock: !/agotado|out of stock|sin existencias/i.test(card.text()),
+      inStock: !/agotado|out of stock|sin existencias|fuera de inventario/i.test(card.text()),
       url,
       imageUrl,
       rawSpecs: {
@@ -800,6 +834,70 @@ async function scrapeEvisionHtmlFallback(
   return dedupeItems(collected).slice(0, context.maxPerStore);
 }
 
+/**
+ * Algolia sometimes lags behind Botble's storefront when a promo expires or an
+ * item sells out (the hit still reports `in_stock` + stale `sale_price` even
+ * though `sale_end_ts` is in the past). Verify those candidate pages directly.
+ */
+async function reconcileExpiredSaleHits(
+  items: RawScrapedItem[],
+  context: AdapterContext,
+): Promise<void> {
+  const candidates = items
+    .filter((item) => item.inStock && item.rawSpecs?.saleExpired === true)
+    .slice(0, MAX_RECONCILE_ITEMS);
+
+  if (candidates.length === 0) return;
+
+  let reconciledOos = 0;
+  let reconciledPrice = 0;
+
+  await mapWithConcurrency(candidates, 5, async (item) => {
+    if (context.signal?.aborted) return;
+    try {
+      const html = await fetchText(item.url, {
+        timeoutMs: 12_000,
+        retries: 0,
+        headers: BROWSER_HEADERS,
+        signal: context.signal,
+      });
+      const $ = load(html);
+      const availText = $(".number-items-available").text().replace(/\s+/g, " ").trim();
+      if (/fuera de inventario|agotado|out of stock|sin existencia/i.test(availText)) {
+        item.inStock = false;
+        reconciledOos += 1;
+      }
+
+      const priceContainer = $(".detail-info .product-price").first().length
+        ? $(".detail-info .product-price").first()
+        : $(".product-price").first();
+      const cleaned = priceContainer.clone();
+      cleaned.find("style, script").remove();
+
+      const explicitPriceText = cleaned.find('[data-bb-value="product-price"]').first().text().trim();
+      const priceText =
+        explicitPriceText ||
+        (cleaned.text().match(/\$\s*[\d,]+(?:\.\d{1,2})?/)?.[0] ?? "");
+      const liveCents = parsePriceToCents(priceText);
+      if (liveCents && liveCents !== item.priceCents) {
+        item.priceCents = liveCents;
+        if (item.originalPriceCents && item.originalPriceCents <= item.priceCents) {
+          item.originalPriceCents = null;
+        }
+        reconciledPrice += 1;
+      }
+    } catch {
+      // Best-effort live verification: never fail the store scrape on a single page timeout.
+    }
+  });
+
+  if (reconciledOos > 0 || reconciledPrice > 0) {
+    context.log(
+      `  evisionstore: reconciliación HTML (${candidates.length} ofertas expiradas) → ${reconciledOos} agotados, ${reconciledPrice} precios corregidos`,
+    );
+  }
+}
+
 /* -------------------------------------------------------------------------- */
 /* Adapter                                                                    */
 /* -------------------------------------------------------------------------- */
@@ -844,6 +942,7 @@ export function createEvisionStoreAdapter(store: PanamaStoreConfig): StoreAdapte
               : await scrapeAlgoliaBudget(store, session, context, shelves);
           const unique = dedupeItems(items).slice(0, context.maxPerStore);
           if (unique.length > 0) {
+            await reconcileExpiredSaleHits(unique, context);
             context.log(
               `  evisionstore: ${unique.length} productos relevantes (Algolia, ${session.requests} peticiones)`,
             );
