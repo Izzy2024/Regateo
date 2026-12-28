@@ -22,7 +22,7 @@ export function CategoryRibbon({ facetCategories, totalProducts }: CategoryRibbo
     <div className="border-b border-[#E7E5DF] bg-[#FAFAF7]">
       <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-8">
         <div
-          className="no-scrollbar flex items-center gap-2 overflow-x-auto py-3"
+          className="no-scrollbar flex items-center gap-2 overflow-x-auto py-3 md:flex-wrap md:overflow-visible"
           role="tablist"
           aria-label="Categorías de productos"
         >
