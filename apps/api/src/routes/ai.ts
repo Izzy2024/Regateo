@@ -8,7 +8,7 @@
 // ============================================================================
 import { z } from "zod";
 import { createOpenAI } from "@ai-sdk/openai";
-import { streamText, tool } from "ai";
+import { isStepCount, streamText, tool } from "ai";
 import { PANAMA_STORES, type AiChatRequest } from "@regateo/shared";
 import {
   toolCompareProductPrices,
@@ -259,7 +259,7 @@ function buildAiTools() {
     searchProducts: tool({
       description:
         "Busca productos de electrónica en el catálogo multi-tienda de Panamá por nombre, marca o modelo. Devuelve el mejor precio y la tienda más barata.",
-      parameters: z.object({
+      inputSchema: z.object({
         query: z.string().describe("Término de búsqueda: producto, marca o modelo"),
         category: z
           .enum([
@@ -283,7 +283,7 @@ function buildAiTools() {
     }),
     compareProductPrices: tool({
       description: `Compara los precios actuales de un producto entre las ${MONITORED_STORES_COUNT} tiendas monitoreadas (${MONITORED_STORES_LABEL}). Recibe el nombre o el slug del producto.`,
-      parameters: z.object({
+      inputSchema: z.object({
         query: z.string().describe("Nombre o slug del producto a comparar"),
       }),
       execute: async (args: { query: string }) =>
@@ -292,7 +292,7 @@ function buildAiTools() {
     getBestDeals: tool({
       description:
         "Devuelve las mejores ofertas activas: productos con mayor ahorro real entre tiendas o mayor descuento sobre su precio original.",
-      parameters: z.object({
+      inputSchema: z.object({
         limit: z.number().int().min(1).max(10).default(5).optional(),
       }),
       execute: async (args: { limit?: number }) => toolGetBestDeals(args),
@@ -343,22 +343,24 @@ export function aiChatHandler(body: AiChatRequest): Response {
 // ---------------------------------------------------------------------------
 async function streamWithAiSdk(
   send: (event: SseEvent) => void,
-  messages: Array<{ role: "user" | "assistant" | "system"; content: string }>,
+  messages: Array<{ role: "user" | "assistant"; content: string }>,
   llm: LlmProviderConfig
 ): Promise<"completed" | "fallback"> {
   const openai = createOpenAI({
     baseURL: llm.baseURL,
     apiKey: llm.apiKey,
-    compatibility: "compatible",
   });
 
   const result = streamText({
-    model: openai(llm.model),
-    system: SYSTEM_PROMPT,
+    // `.chat`: DeepSeek y OpenRouter solo hablan Chat Completions, no la Responses API.
+    model: openai.chat(llm.model),
+    instructions: SYSTEM_PROMPT,
     messages,
     tools: buildAiTools(),
-    maxSteps: 5,
+    stopWhen: isStepCount(5),
     temperature: 0.4,
+    // Por defecto el SDK imprime el error con la conversación entera; ya se registra abajo.
+    onError: () => {},
   });
 
   let fullText = "";
@@ -366,12 +368,12 @@ async function streamWithAiSdk(
   let hadError = false;
 
   try {
-    for await (const part of result.fullStream) {
+    for await (const part of result.stream) {
       switch (part.type) {
         case "text-delta":
           emittedOutput = true;
-          fullText += part.textDelta;
-          send({ type: "text-delta", delta: part.textDelta });
+          fullText += part.text;
+          send({ type: "text-delta", delta: part.text });
           break;
         case "tool-call":
           emittedOutput = true;
@@ -380,7 +382,7 @@ async function streamWithAiSdk(
             toolCallId: part.toolCallId,
             toolName: part.toolName,
             state: "loading",
-            args: (part.args ?? {}) as Record<string, unknown>,
+            args: (part.input ?? {}) as Record<string, unknown>,
           });
           break;
         case "tool-result":
@@ -390,7 +392,21 @@ async function streamWithAiSdk(
             toolCallId: part.toolCallId,
             toolName: part.toolName,
             state: "result",
-            result: part.result,
+            result: part.output,
+          });
+          break;
+        case "tool-error":
+          emittedOutput = true;
+          logger.warn("ai_tool_error", {
+            toolName: part.toolName,
+            error: part.error instanceof Error ? part.error.message : String(part.error),
+          });
+          send({
+            type: "tool-result",
+            toolCallId: part.toolCallId,
+            toolName: part.toolName,
+            state: "error",
+            result: { message: "Error consultando el catálogo" },
           });
           break;
         case "error":

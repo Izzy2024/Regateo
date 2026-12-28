@@ -8,7 +8,6 @@ import { cors } from "hono/cors";
 import { secureHeaders } from "hono/secure-headers";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
-import type { ZodError } from "zod";
 import {
   CATEGORY_LABELS,
   PANAMA_STORES,
@@ -560,7 +559,10 @@ app.notFound((c) =>
 );
 
 // Hook de validación uniforme (400 con detalles Zod)
-function validationHook(result: { success: boolean; error?: ZodError }, c: any) {
+function validationHook(
+  result: { success: boolean; error?: { issues: Array<{ path: PropertyKey[]; message: string }> } },
+  c: any
+) {
   if (!result.success) {
     return c.json(
       {

@@ -2,6 +2,13 @@
 
 Todos los cambios relevantes del proyecto se documentan aquí siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [0.7.1] - 2026-12-28
+
+### Dependencias y seguridad (de 16 vulnerabilidades a 9)
+- Saltos de versión mayor: `zod` 4, `ai` 7, `@ai-sdk/openai` 4 y `@mendable/firecrawl-js` 4; menores en Neon, Better Auth y `@hono/zod-validator`.
+- Fijadas en `overrides` las versiones parcheadas de `parse5` y `esbuild`.
+- **Pendiente:** `domutils` y `css-what` siguen en las versiones que exige `cheerio` 1.2.0, que aún no admite las corregidas.
+
 ## [0.7.0] - 2026-12-28
 
 ### Mantenimiento, fiabilidad de precios y SEO

@@ -359,25 +359,25 @@ export const createStoreRequestSchema = z.object({
     .string()
     .trim()
     .max(240)
-    .optional()
     .transform((val) => (val && val.length > 0 ? val : undefined))
     .refine(
       (val) =>
         !val || /^(https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(val),
       "Ingresa un sitio web válido (ej. tienda.com.pa)"
-    ),
+    )
+    .optional(),
   categoryHint: z.string().trim().max(80).optional(),
   details: z.string().trim().max(300).optional(),
   contactEmail: z
     .string()
     .trim()
     .max(255)
-    .optional()
     .transform((val) => (val && val.length > 0 ? val : undefined))
     .refine(
       (val) => !val || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
       "Ingresa un correo electrónico válido"
-    ),
+    )
+    .optional(),
 });
 
 export type CreateStoreRequestInput = z.infer<typeof createStoreRequestSchema>;

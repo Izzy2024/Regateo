@@ -162,23 +162,16 @@ export class FirecrawlClient {
   private async scrapeWithSdk(url: string): Promise<FirecrawlScrapeResult> {
     const app = this.initSdk();
     if (!app) throw new Error("Firecrawl SDK no configurado");
-    const response = await app.scrapeUrl(url, {
+    // El SDK v2 devuelve el documento directamente y lanza si la petición falla.
+    const data = await app.scrape(url, {
       formats: ["html", "links", "markdown"],
       onlyMainContent: false,
       timeout: this.timeoutMs,
     });
-
-    if (!response || typeof response !== "object") {
+    if (!data || typeof data !== "object") {
       throw new Error("Respuesta vacía del SDK de Firecrawl");
     }
-    if ("success" in response && response.success === false) {
-      throw new Error(
-        `Firecrawl SDK error: ${String((response as { error?: string }).error ?? "desconocido")}`
-      );
-    }
 
-    const payload = response as unknown as CliScrapePayload & { data?: CliScrapePayload };
-    const data = payload.data ?? payload;
     return {
       url,
       source: "sdk",
