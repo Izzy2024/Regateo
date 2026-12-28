@@ -41,7 +41,7 @@ export function Switch({
         className={cn(
           "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors duration-150 cursor-pointer",
           checked
-            ? "border-[#E64825] bg-[#E64825]"
+            ? "border-[#C73A1A] bg-[#C73A1A]"
             : "border-[#D5D2C9] bg-[#E7E5DF]"
         )}
       >

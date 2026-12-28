@@ -65,7 +65,7 @@ export function CategoryRibbon({ facetCategories, totalProducts }: CategoryRibbo
                 className={cn(
                   "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition-colors cursor-pointer",
                   isActive
-                    ? "border-[#E64825] bg-[#FEF2EE] text-[#B83416]"
+                    ? "border-[#C73A1A] bg-[#FEF2EE] text-[#B83416]"
                     : "border-[#E7E5DF] bg-white text-[#525866] hover:border-[#D5D2C9] hover:text-[#111315]"
                 )}
               >
@@ -73,7 +73,7 @@ export function CategoryRibbon({ facetCategories, totalProducts }: CategoryRibbo
                   category={cat}
                   className={cn(
                     "h-3.5 w-3.5",
-                    isActive ? "text-[#E64825]" : "text-[#666D7C]"
+                    isActive ? "text-[#C73A1A]" : "text-[#666D7C]"
                   )}
                 />
                 <span>{getCategoryShortLabel(cat)}</span>

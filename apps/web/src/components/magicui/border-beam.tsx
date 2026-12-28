@@ -13,7 +13,7 @@ export function BorderBeam({
   className,
   duration = 7,
   borderWidth = 1.5,
-  colorFrom = "#E64825",
+  colorFrom = "#C73A1A",
   colorTo = "#059669",
 }: BorderBeamProps) {
   const wrapperStyle = {

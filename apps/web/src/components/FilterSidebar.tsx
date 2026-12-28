@@ -85,7 +85,7 @@ export function FilterSidebar({
               resetFilters();
               onAfterChange?.();
             }}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[#E64825] hover:text-[#B83416] cursor-pointer"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#C73A1A] hover:text-[#B83416] cursor-pointer"
           >
             <RotateCcw className="h-3 w-3" />
             Limpiar

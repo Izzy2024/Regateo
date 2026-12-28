@@ -29,7 +29,7 @@ const CATEGORY_HINTS = [
 const MAX_COMMENT_CHARS = 300;
 
 const SUPPORT_EMAIL_HREF =
-  "mailto:soporte@regateo.pa?subject=Sugerencia%20de%20tienda%20-%20Regateo";
+  "mailto:soporte@regateo.org?subject=Sugerencia%20de%20tienda%20-%20Regateo";
 
 type SubmitOutcome =
   | { kind: "monitored"; storeName: string }
@@ -225,7 +225,7 @@ export function SuggestStoreModal() {
               htmlFor="suggest-store-name"
               className="mb-1.5 block text-xs font-semibold text-[#111315]"
             >
-              Nombre de la tienda <span className="text-[#E64825]">*</span>
+              Nombre de la tienda <span className="text-[#C73A1A]">*</span>
             </label>
             <Input
               id="suggest-store-name"
@@ -282,7 +282,7 @@ export function SuggestStoreModal() {
                     }
                     className={
                       active
-                        ? "rounded-full border border-[#E64825] bg-[#FEF2EE] px-3 py-1 text-xs font-semibold text-[#B83416] cursor-pointer"
+                        ? "rounded-full border border-[#C73A1A] bg-[#FEF2EE] px-3 py-1 text-xs font-semibold text-[#B83416] cursor-pointer"
                         : "rounded-full border border-[#E7E5DF] bg-[#FAFAF7] px-3 py-1 text-xs font-medium text-[#525866] transition-colors hover:border-[#D5D2C9] hover:bg-[#F4F3EE] hover:text-[#111315] cursor-pointer"
                     }
                   >
@@ -336,7 +336,7 @@ export function SuggestStoreModal() {
                 rows={3}
                 maxLength={MAX_COMMENT_CHARS}
                 placeholder="Cualquier detalle útil: qué venden, sucursales, catálogo en línea..."
-                className="w-full rounded-lg border border-[#E7E5DF] bg-white px-3 py-2 text-sm text-[#111315] placeholder:text-[#666D7C] transition-colors focus:border-[#E64825] focus:outline-none"
+                className="w-full rounded-lg border border-[#E7E5DF] bg-white px-3 py-2 text-sm text-[#111315] placeholder:text-[#666D7C] transition-colors focus:border-[#C73A1A] focus:outline-none"
               />
               <p className="mt-1 text-right font-mono text-[11px] text-[#666D7C]">
                 {form.details.length}/{MAX_COMMENT_CHARS}
@@ -441,9 +441,9 @@ export function SuggestStoreModal() {
           ¿Representas a una tienda o tienes una consulta directa?{" "}
           <a
             href={SUPPORT_EMAIL_HREF}
-            className={cn("font-semibold text-[#111315] underline hover:text-[#E64825]")}
+            className={cn("font-semibold text-[#111315] underline hover:text-[#C73A1A]")}
           >
-            Escríbenos a soporte@regateo.pa
+            Escríbenos a soporte@regateo.org
           </a>
         </p>
       </div>

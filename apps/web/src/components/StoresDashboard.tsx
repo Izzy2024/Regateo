@@ -176,7 +176,7 @@ export function StoresDashboard() {
           </div>
         ) : isError ? (
           <div className="flex flex-col items-center rounded-2xl border border-[#E7E5DF] bg-white px-6 py-12 text-center">
-            <AlertCircle className="h-8 w-8 text-[#E64825]" />
+            <AlertCircle className="h-8 w-8 text-[#C73A1A]" />
             <h2 className="mt-3 text-base font-bold text-[#111315]">
               No se pudo consultar el estado de las tiendas
             </h2>
@@ -264,7 +264,7 @@ export function StoresDashboard() {
                         href={safeUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 font-semibold text-[#111315] hover:text-[#E64825]"
+                        className="inline-flex items-center gap-1 font-semibold text-[#111315] hover:text-[#C73A1A]"
                       >
                         Visitar tienda
                         <ArrowUpRight className="h-3.5 w-3.5" />
@@ -343,7 +343,7 @@ export function StoresDashboard() {
       {/* Suggest store banner */}
       <div className="mt-8 flex flex-col items-start gap-3 rounded-xl border border-[#E7E5DF] bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FEF2EE] text-[#E64825]">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FEF2EE] text-[#C73A1A]">
             <MessageSquarePlus className="h-4 w-4" strokeWidth={2} />
           </span>
           <div>

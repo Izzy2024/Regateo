@@ -96,12 +96,12 @@ export const ProductCard = memo(function ProductCard({
       className={cn(
         "product-card-cv group relative flex h-full flex-col overflow-hidden rounded-xl border bg-white card-elevation transition-[border-color,box-shadow] duration-150 hover:card-elevation-hover",
         featured
-          ? "border-[#E64825]/35 hover:border-[#E64825]/55"
+          ? "border-[#C73A1A]/35 hover:border-[#C73A1A]/55"
           : "border-[#E7E5DF] hover:border-[#D5D2C9]"
       )}
     >
       {featured ? (
-        <BorderBeam colorFrom="#E64825" colorTo="#059669" duration={8} borderWidth={1.5} />
+        <BorderBeam colorFrom="#C73A1A" colorTo="#059669" duration={8} borderWidth={1.5} />
       ) : null}
       <div className="relative flex aspect-[16/10] w-full items-center justify-center overflow-hidden border-b border-[#EFECE5] bg-[#F7F6F2] p-4">
         <button
@@ -136,6 +136,11 @@ export const ProductCard = memo(function ProductCard({
           {featured ? (
             <Badge className="border-[#111315] bg-[#111315] text-white">
               #1 Oferta
+            </Badge>
+          ) : null}
+          {product.priceDropCents ? (
+            <Badge variant="best" className="font-mono tabular-nums">
+              Bajó {formatUsd(product.priceDropCents)}
             </Badge>
           ) : null}
           {isOutOfStock ? (
@@ -192,7 +197,7 @@ export const ProductCard = memo(function ProductCard({
             className={cn(
               "inline-flex h-7 w-7 items-center justify-center rounded-md border transition-colors cursor-pointer",
               isFavorite
-                ? "border-[#FBCFC3] bg-[#FEF2EE] text-[#E64825]"
+                ? "border-[#FBCFC3] bg-[#FEF2EE] text-[#C73A1A]"
                 : "border-[#E7E5DF] bg-white/95 text-[#525866] hover:border-[#D5D2C9] hover:text-[#111315]"
             )}
           >
@@ -217,7 +222,7 @@ export const ProductCard = memo(function ProductCard({
                   hint: "Crea tu cuenta gratis para sincronizar tus favoritos y detectar bajadas de precio.",
                 })
               }
-              className="shrink-0 font-bold text-[#E64825] hover:underline cursor-pointer"
+              className="shrink-0 font-bold text-[#C73A1A] hover:underline cursor-pointer"
             >
               Guardar en cuenta →
             </button>
@@ -240,7 +245,7 @@ export const ProductCard = memo(function ProductCard({
         <button
           type="button"
           onClick={() => openProduct(product.slug)}
-          className="mt-1.5 block w-full text-left text-[15px] leading-[1.32] font-bold tracking-[-0.015em] text-[#111315] transition-colors hover:text-[#E64825] cursor-pointer"
+          className="mt-1.5 block w-full text-left text-[15px] leading-[1.32] font-bold tracking-[-0.015em] text-[#111315] transition-colors hover:text-[#C73A1A] cursor-pointer"
         >
           <span className="line-clamp-2">{product.canonicalName}</span>
         </button>
@@ -364,7 +369,7 @@ export const ProductCard = memo(function ProductCard({
               <button
                 type="button"
                 onClick={() => openProduct(product.slug)}
-                className="w-full py-1.5 text-left text-[11px] font-semibold text-[#525866] hover:text-[#E64825] cursor-pointer"
+                className="w-full py-1.5 text-left text-[11px] font-semibold text-[#525866] hover:text-[#C73A1A] cursor-pointer"
               >
                 + Ver {product.listings.length - 3} tiendas más
               </button>
@@ -376,10 +381,10 @@ export const ProductCard = memo(function ProductCard({
           <button
             type="button"
             onClick={() => openProduct(product.slug)}
-            className="mt-2.5 flex w-full items-center justify-between gap-2 rounded-lg border border-dashed border-[#D5D2C9] bg-[#FAFAF7] px-2.5 py-1.5 text-left text-[11px] font-semibold text-[#525866] transition-colors hover:border-[#E64825]/50 hover:bg-[#FEF2EE]/75 hover:text-[#B83416] cursor-pointer"
+            className="mt-2.5 flex w-full items-center justify-between gap-2 rounded-lg border border-dashed border-[#D5D2C9] bg-[#FAFAF7] px-2.5 py-1.5 text-left text-[11px] font-semibold text-[#525866] transition-colors hover:border-[#C73A1A]/50 hover:bg-[#FEF2EE]/75 hover:text-[#B83416] cursor-pointer"
           >
             <span className="inline-flex min-w-0 items-center gap-1.5">
-              <GitCompareArrows className="h-3 w-3 shrink-0 text-[#E64825]" />
+              <GitCompareArrows className="h-3 w-3 shrink-0 text-[#C73A1A]" />
               <span className="truncate">Ver similares en otras tiendas</span>
             </span>
             <span className="shrink-0 font-mono text-[10px] text-[#666D7C]">→</span>
@@ -402,7 +407,7 @@ export const ProductCard = memo(function ProductCard({
               href={bestStoreUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-8 w-full items-center justify-center gap-1 rounded-lg bg-[#111315] px-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#E64825]"
+              className="inline-flex h-8 w-full items-center justify-center gap-1 rounded-lg bg-[#111315] px-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#C73A1A]"
             >
               <span className="truncate">Ir a {product.bestStore.name}</span>
               <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />

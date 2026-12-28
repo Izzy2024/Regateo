@@ -3,12 +3,12 @@ import type { ButtonHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E64825] disabled:pointer-events-none disabled:opacity-50 cursor-pointer select-none",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C73A1A] disabled:pointer-events-none disabled:opacity-50 cursor-pointer select-none",
   {
     variants: {
       variant: {
         primary: "bg-[#111315] text-white hover:bg-[#23272D]",
-        brand: "bg-[#E64825] text-white hover:bg-[#CF3C1C]",
+        brand: "bg-[#C73A1A] text-white hover:bg-[#AD3114]",
         emerald: "bg-[#059669] text-white hover:bg-[#047857]",
         secondary:
           "bg-[#F4F3EE] text-[#111315] hover:bg-[#EAE8E0] border border-[#E7E5DF]",

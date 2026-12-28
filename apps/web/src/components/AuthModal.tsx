@@ -344,7 +344,7 @@ export function AuthModal() {
             {overview ? (
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div className="rounded-lg border border-[#E7E5DF] bg-white p-2.5">
-                  <Heart className="mx-auto h-3.5 w-3.5 text-[#E64825]" />
+                  <Heart className="mx-auto h-3.5 w-3.5 text-[#C73A1A]" />
                   <span className="mt-1 block font-price text-base font-bold text-[#111315]">
                     {overview.stats.favoritesCount}
                   </span>
@@ -380,7 +380,7 @@ export function AuthModal() {
             {alerts.length > 0 ? (
               <div>
                 <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold text-[#525866] uppercase">
-                  <Bell className="h-3.5 w-3.5 text-[#E64825]" />
+                  <Bell className="h-3.5 w-3.5 text-[#C73A1A]" />
                   Alertas recientes ({alerts.length})
                 </h3>
                 <div className="space-y-2">
@@ -395,7 +395,7 @@ export function AuthModal() {
                           setAuthOpen(false);
                           openProduct(alert.product.slug);
                         }}
-                        className="truncate text-left font-semibold text-[#111315] hover:text-[#E64825] cursor-pointer"
+                        className="truncate text-left font-semibold text-[#111315] hover:text-[#C73A1A] cursor-pointer"
                       >
                         {alert.product.canonicalName}
                       </button>
@@ -412,7 +412,7 @@ export function AuthModal() {
           <div>
             {authHint ? (
               <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-[#FBCFC3] bg-[#FEF2EE] p-3 text-xs text-[#B83416]">
-                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#E64825]" />
+                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#C73A1A]" />
                 <p className="leading-relaxed font-medium">{authHint}</p>
               </div>
             ) : null}
@@ -711,7 +711,7 @@ export function AuthModal() {
                       setCaptcha(null);
                       setCaptchaResetKey((k) => k + 1);
                     }}
-                    className="text-xs font-semibold text-[#E64825] hover:text-[#B83416] cursor-pointer"
+                    className="text-xs font-semibold text-[#C73A1A] hover:text-[#B83416] cursor-pointer"
                   >
                     ¿Olvidaste tu contraseña?
                   </button>
@@ -849,7 +849,7 @@ export function AuthModal() {
                       setPrivacyAccepted(e.target.checked);
                       if (e.target.checked) setAuthError(null);
                     }}
-                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#D5D2C9] accent-[#E64825] cursor-pointer"
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#D5D2C9] accent-[#C73A1A] cursor-pointer"
                   />
                   <span>
                     Acepto la{" "}
@@ -859,7 +859,7 @@ export function AuthModal() {
                         e.preventDefault();
                         handleOpenPrivacy();
                       }}
-                      className="font-semibold text-[#E64825] underline hover:text-[#B83416] cursor-pointer"
+                      className="font-semibold text-[#C73A1A] underline hover:text-[#B83416] cursor-pointer"
                     >
                       Política de Privacidad
                     </button>{" "}

@@ -104,7 +104,7 @@ export function Header() {
                   className={cn(
                     "relative z-10 h-3.5 w-3.5",
                     isActive && (item.id === "ofertas" || isSpace)
-                      ? "text-[#E64825]"
+                      ? "text-[#C73A1A]"
                       : ""
                   )}
                   fill={isSpace && isActive ? "currentColor" : "none"}
@@ -158,7 +158,7 @@ export function Header() {
                   className={cn(
                     "flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold uppercase",
                     activeView === "mi-espacio"
-                      ? "bg-[#E64825] text-white"
+                      ? "bg-[#C73A1A] text-white"
                       : "bg-[#111315] text-white"
                   )}
                 >
@@ -185,6 +185,7 @@ export function Header() {
               size="sm"
               onClick={() => setAuthOpen(true, { mode: "signin" })}
               className="gap-1.5"
+              aria-label="Mi Cuenta"
             >
               <User className="h-3.5 w-3.5" strokeWidth={2} />
               <span className="hidden sm:inline">Mi Cuenta</span>
@@ -214,7 +215,7 @@ export function Header() {
                 className={cn(
                   "h-3.5 w-3.5 shrink-0",
                   isActive && (item.id === "ofertas" || isSpace)
-                    ? "text-[#E64825]"
+                    ? "text-[#C73A1A]"
                     : ""
                 )}
               />

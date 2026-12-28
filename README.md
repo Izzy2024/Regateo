@@ -1,6 +1,6 @@
 # RegateoApp — Comparador Inteligente de Electrónica en Panamá
 
-**RegateoApp** rastrea, normaliza y compara precios reales en USD de productos electrónicos, cómputo, telefonía, audio y línea blanca en **8 tiendas activas de Panamá** (**Panafoto, Almacenes Titán, Multimax, Rodelag, Yoytec, PTYTEC, Photura y Do it Center**), mostrando quién tiene el mejor precio, alternativas similares en otras tiendas, historial de precios, asistente **Regateo AI** con DeepSeek y enlaces directos verificados a cada tienda.
+**RegateoApp** rastrea, normaliza y compara precios reales en USD de productos electrónicos, cómputo, telefonía, audio y línea blanca en **14 tiendas de Panamá** (**Panafoto, Almacenes Titán, Multimax, Rodelag, Yoytec, PTYTEC, Photura, Do it Center, eVision Store, Raenco, PlayNTrade, Samsung, LG y Sony**), mostrando quién tiene el mejor precio, alternativas similares en otras tiendas, historial de precios, asistente **Regateo AI** con DeepSeek y enlaces directos verificados a cada tienda.
 
 > Para la arquitectura detallada, mapa completo de archivos, esquema de base de datos, contratos de API y guía de seguridad/privacidad, consulta [DOCUMENTATION.md](./DOCUMENTATION.md).
 
@@ -10,7 +10,7 @@
 - **Frontend (`apps/web`):** React 19, TypeScript, Vite 6, Tailwind CSS 4, shadcn/ui + 5 componentes ligeros de Magic UI (`NumberTicker`, `Marquee`, `BorderBeam`, `ShimmerButton`, `BlurFade`), Motion, TanStack Query, Zustand, React Hook Form + Zod, Recharts (lazy), Hono RPC (`hc<AppType>`)
 - **Backend (`apps/api`):** Bun, Hono + Hono RPC, Better Auth, Zod, protección anti-bot CAPTCHA (Cloudflare Turnstile + desafío HMAC anti-replay), Upstash Redis (caché/rate-limit con fallback local), Vercel AI SDK (streaming SSE con DeepSeek / OpenRouter + tools reales contra PostgreSQL)
 - **Datos (`packages/db`):** PostgreSQL 15 / Neon / Supabase (pooler-safe), Drizzle ORM (13 tablas indexadas), `pg_trgm` GIN + `pgvector` HNSW
-- **Scraping Interno (`packages/scraper` + `scripts/scrape-radar.ts`):** Adaptadores reales para 8 tiendas panameñas + Firecrawl (SDK/CLI) + matcher estricto de modelos + automatización cada 3–5 días
+- **Scraping Interno (`packages/scraper` + `scripts/scrape-radar.ts`):** Adaptadores reales para 14 tiendas panameñas + Firecrawl (SDK/CLI) + matcher estricto de modelos + Neon Function programada cada 3 días (`neon.ts`)
 
 ## Inicio Rápido
 
@@ -25,7 +25,7 @@ cp .env.example .env
 bun run db:push
 psql -d regateoapp_dev -f packages/db/migrations/pg-trgm-search.sql
 
-# 4. Ejecutar barrido interno del radar de precios (8 tiendas de Panamá)
+# 4. Ejecutar barrido interno del radar de precios (14 tiendas de Panamá)
 bun run scrape:radar
 
 # 5. Levantar API (http://localhost:3001) y Web (http://localhost:5173)

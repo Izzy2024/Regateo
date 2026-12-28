@@ -137,7 +137,7 @@ export function PriceAlertForm({
   return (
     <div className="rounded-xl border border-[#E7E5DF] bg-[#FAFAF7] p-4 sm:p-5">
       <div className="flex items-start gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FEF2EE] text-[#E64825]">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FEF2EE] text-[#C73A1A]">
           <Bell className="h-4 w-4" strokeWidth={2} />
         </span>
         <div>
@@ -297,7 +297,7 @@ export function PriceAlertForm({
             <button
               type="button"
               onClick={handleOpenPrivacy}
-              className="font-semibold text-[#525866] underline hover:text-[#E64825] cursor-pointer"
+              className="font-semibold text-[#525866] underline hover:text-[#C73A1A] cursor-pointer"
             >
               Política de Privacidad
             </button>

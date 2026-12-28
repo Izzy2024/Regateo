@@ -23,7 +23,7 @@ export function ShimmerButton({
       type={type}
       style={buttonStyle}
       className={cn(
-        "group relative inline-flex h-8 items-center justify-center gap-1.5 overflow-hidden rounded-lg bg-[#E64825] px-3 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(230,72,37,0.28)] transition-[background-color,transform,box-shadow] duration-150 hover:bg-[#CF3C1C] hover:shadow-[0_2px_8px_rgba(230,72,37,0.3)] active:translate-y-px disabled:pointer-events-none disabled:opacity-50 cursor-pointer sm:px-3.5",
+        "group relative inline-flex h-8 items-center justify-center gap-1.5 overflow-hidden rounded-lg bg-[#C73A1A] px-3 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(230,72,37,0.28)] transition-[background-color,transform,box-shadow] duration-150 hover:bg-[#AD3114] hover:shadow-[0_2px_8px_rgba(230,72,37,0.3)] active:translate-y-px disabled:pointer-events-none disabled:opacity-50 cursor-pointer sm:px-3.5",
         className
       )}
       {...props}

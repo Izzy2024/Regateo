@@ -103,7 +103,7 @@ function FavoriteCard({
               onClick={() => onRemoveFavorite(fav.productId, product)}
               title="Quitar de favoritos"
               aria-label={`Quitar ${product.canonicalName} de favoritos`}
-              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#FBCFC3] bg-[#FEF2EE] text-[#E64825] transition-colors hover:bg-[#FDE5DC] cursor-pointer"
+              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#FBCFC3] bg-[#FEF2EE] text-[#C73A1A] transition-colors hover:bg-[#FDE5DC] cursor-pointer"
             >
               <Heart className="h-3.5 w-3.5" fill="currentColor" strokeWidth={2} />
             </button>
@@ -112,7 +112,7 @@ function FavoriteCard({
           <button
             type="button"
             onClick={() => onOpenProduct(product.slug)}
-            className="mt-0.5 block w-full text-left text-[14px] leading-snug font-bold tracking-[-0.015em] text-[#111315] transition-colors hover:text-[#E64825] cursor-pointer"
+            className="mt-0.5 block w-full text-left text-[14px] leading-snug font-bold tracking-[-0.015em] text-[#111315] transition-colors hover:text-[#C73A1A] cursor-pointer"
           >
             <span className="line-clamp-2">{product.canonicalName}</span>
           </button>
@@ -228,7 +228,7 @@ function FavoriteCard({
                     setListMenuOpen(false);
                     onGoToListsTab();
                   }}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#D5D2C9] bg-[#FAFAF7] px-2.5 py-2 text-xs font-semibold text-[#E64825] hover:bg-[#FEF2EE] cursor-pointer"
+                  className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#D5D2C9] bg-[#FAFAF7] px-2.5 py-2 text-xs font-semibold text-[#C73A1A] hover:bg-[#FEF2EE] cursor-pointer"
                 >
                   <FolderPlus className="h-3.5 w-3.5" />
                   Crear mi primera lista
@@ -285,7 +285,7 @@ function FavoriteCard({
               href={bestStoreUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-8 w-full items-center justify-center gap-1 rounded-lg bg-[#111315] px-2 text-xs font-semibold text-white transition-colors hover:bg-[#E64825]"
+              className="inline-flex h-8 w-full items-center justify-center gap-1 rounded-lg bg-[#111315] px-2 text-xs font-semibold text-white transition-colors hover:bg-[#C73A1A]"
             >
               <span className="truncate">Ir a {product.bestStore.name}</span>
               <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
@@ -351,7 +351,7 @@ export function FavoritesTab({
         </div>
       ) : favorites.length === 0 ? (
         <div className="flex flex-col items-center rounded-2xl border border-dashed border-[#D5D2C9] bg-white px-6 py-14 text-center">
-          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#FEF2EE] text-[#E64825]">
+          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#FEF2EE] text-[#C73A1A]">
             <Heart className="h-6 w-6" />
           </span>
           <h2 className="mt-3 text-base font-bold text-[#111315]">

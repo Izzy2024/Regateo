@@ -7,6 +7,7 @@ import type {
 import {
   calculateAmazonPanamaImport,
   DEFAULT_WEIGHT_LBS_BY_CATEGORY,
+  UNVERIFIED_AFTER_DAYS,
 } from "@regateo/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
@@ -157,7 +158,7 @@ function AmazonImportCalculator({
         className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left cursor-pointer"
       >
         <span className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FEF2EE] text-[#E64825]">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FEF2EE] text-[#C73A1A]">
             <Package className="h-4 w-4" />
           </span>
           <span>
@@ -169,7 +170,7 @@ function AmazonImportCalculator({
             </span>
           </span>
         </span>
-        <span className="shrink-0 text-xs font-semibold text-[#E64825]">
+        <span className="shrink-0 text-xs font-semibold text-[#C73A1A]">
           {open ? "Ocultar" : "Calcular"}
         </span>
       </button>
@@ -693,7 +694,7 @@ export function ProductDetailModal() {
           </div>
         ) : isError || !product ? (
           <div className="flex flex-col items-center justify-center py-12 text-center">
-            <AlertCircle className="h-8 w-8 text-[#E64825]" />
+            <AlertCircle className="h-8 w-8 text-[#C73A1A]" />
             <h3 className="mt-3 text-base font-bold text-[#111315]">
               No pudimos cargar el detalle de este producto
             </h3>
@@ -746,7 +747,7 @@ export function ProductDetailModal() {
               <div className="flex flex-col justify-between gap-4">
                 <div className="relative overflow-hidden rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-4">
                   <BorderBeam
-                    colorFrom="#E64825"
+                    colorFrom="#C73A1A"
                     colorTo="#059669"
                     duration={7.5}
                     borderWidth={1.5}
@@ -832,7 +833,7 @@ export function ProductDetailModal() {
                     <Heart
                       className={cn(
                         "h-3.5 w-3.5",
-                        isFavorite ? "text-[#E64825]" : ""
+                        isFavorite ? "text-[#C73A1A]" : ""
                       )}
                       fill={isFavorite ? "currentColor" : "none"}
                     />
@@ -924,7 +925,7 @@ export function ProductDetailModal() {
                             onChange={(e) => setQuickListName(e.target.value)}
                             placeholder="Nueva lista (ej. Mi Setup)"
                             maxLength={80}
-                            className="h-8 min-w-0 flex-1 rounded-lg border border-[#E7E5DF] bg-[#FAFAF7] px-2.5 text-xs text-[#111315] placeholder:text-[#666D7C] focus:border-[#E64825] focus:bg-white focus:outline-none"
+                            className="h-8 min-w-0 flex-1 rounded-lg border border-[#E7E5DF] bg-[#FAFAF7] px-2.5 text-xs text-[#111315] placeholder:text-[#666D7C] focus:border-[#C73A1A] focus:bg-white focus:outline-none"
                           />
                           <Button
                             type="submit"
@@ -955,7 +956,7 @@ export function ProductDetailModal() {
                             closeProduct();
                             setActiveView("mi-espacio");
                           }}
-                          className="mt-2 block w-full text-center text-[11px] font-semibold text-[#525866] hover:text-[#E64825] cursor-pointer"
+                          className="mt-2 block w-full text-center text-[11px] font-semibold text-[#525866] hover:text-[#C73A1A] cursor-pointer"
                         >
                           Administrar listas en Mi Espacio →
                         </button>
@@ -990,7 +991,7 @@ export function ProductDetailModal() {
                       );
                     }}
                   >
-                    <Sparkles className="h-3.5 w-3.5 text-[#E64825]" />
+                    <Sparkles className="h-3.5 w-3.5 text-[#C73A1A]" />
                     <span>Consultar a Regateo AI</span>
                   </Button>
                 </div>
@@ -1094,7 +1095,10 @@ export function ProductDetailModal() {
                                 <div className="flex flex-col">
                                   <span className="inline-flex items-center gap-1 text-xs font-medium text-[#666D7C]">
                                     <XCircle className="h-3.5 w-3.5" />
-                                    Agotado
+                                    {Date.now() - Date.parse(listing.lastCheckedAt) >
+                                    UNVERIFIED_AFTER_DAYS * 86_400_000
+                                      ? "Sin verificar"
+                                      : "Agotado"}
                                   </span>
                                   <span className="text-[10px] text-[#666D7C]">
                                     Stock web · revisa sucursales
@@ -1129,7 +1133,7 @@ export function ProductDetailModal() {
                                 className={cn(
                                   "inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
                                   listing.isCheapest
-                                    ? "bg-[#111315] text-white hover:bg-[#E64825]"
+                                    ? "bg-[#111315] text-white hover:bg-[#C73A1A]"
                                     : "border border-[#E7E5DF] bg-white text-[#111315] hover:bg-[#F4F3EE]"
                                 )}
                               >
@@ -1177,7 +1181,7 @@ export function ProductDetailModal() {
                                         onClick={() =>
                                           handleReport(listing.id, reason.value)
                                         }
-                                        className="rounded-full border border-[#E7E5DF] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#525866] transition-colors hover:border-[#E64825]/50 hover:text-[#B83416] cursor-pointer disabled:opacity-60"
+                                        className="rounded-full border border-[#E7E5DF] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#525866] transition-colors hover:border-[#C73A1A]/50 hover:text-[#B83416] cursor-pointer disabled:opacity-60"
                                       >
                                         {reason.label}
                                       </button>
@@ -1210,7 +1214,7 @@ export function ProductDetailModal() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
-                    <GitCompareArrows className="h-4 w-4 text-[#E64825]" strokeWidth={2.2} />
+                    <GitCompareArrows className="h-4 w-4 text-[#C73A1A]" strokeWidth={2.2} />
                     <h3 className="text-[15px] font-bold tracking-[-0.015em] text-[#111315]">
                       Alternativas similares en otras tiendas de Panamá
                     </h3>
@@ -1354,7 +1358,7 @@ export function ProductDetailModal() {
                               <button
                                 type="button"
                                 onClick={() => openProduct(item.slug)}
-                                className="mt-1 block w-full text-left text-[13px] leading-snug font-bold text-[#111315] transition-colors hover:text-[#E64825] cursor-pointer"
+                                className="mt-1 block w-full text-left text-[13px] leading-snug font-bold text-[#111315] transition-colors hover:text-[#C73A1A] cursor-pointer"
                               >
                                 <span className="line-clamp-2">{item.canonicalName}</span>
                               </button>
@@ -1413,7 +1417,7 @@ export function ProductDetailModal() {
                                   href={safeUrl}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex h-7 items-center gap-1 rounded-lg bg-[#111315] px-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#E64825]"
+                                  className="inline-flex h-7 items-center gap-1 rounded-lg bg-[#111315] px-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#C73A1A]"
                                 >
                                   <span className="max-w-[96px] truncate">
                                     Ir a {item.bestStore.name}

@@ -64,7 +64,7 @@ export function PrivacyPolicyView() {
 
       {/* Editorial Header */}
       <header className="rounded-2xl border border-[#E7E5DF] bg-white p-6 sm:p-8 card-elevation">
-        <p className="text-xs font-bold tracking-[0.06em] text-[#E64825] uppercase">
+        <p className="text-xs font-bold tracking-[0.06em] text-[#C73A1A] uppercase">
           Privacidad y Protección de Datos
         </p>
         <h1 className="mt-2 text-2xl font-extrabold tracking-[-0.03em] text-[#111315] sm:text-3xl">
@@ -95,10 +95,10 @@ export function PrivacyPolicyView() {
           <span>
             Contacto de privacidad:{" "}
             <a
-              href="mailto:privacidad@regateoapp.com"
-              className="font-semibold text-[#E64825] hover:underline"
+              href="mailto:privacidad@regateo.org"
+              className="font-semibold text-[#C73A1A] hover:underline"
             >
-              privacidad@regateoapp.com
+              privacidad@regateo.org
             </a>
           </span>
         </div>
@@ -115,7 +115,7 @@ export function PrivacyPolicyView() {
             href={`#${section.id}`}
             className="shrink-0 rounded-full border border-[#E7E5DF] bg-white px-3 py-1.5 text-xs font-semibold text-[#525866] transition-colors hover:border-[#111315] hover:text-[#111315]"
           >
-            <span className="mr-1 font-mono text-[11px] text-[#E64825]">
+            <span className="mr-1 font-mono text-[11px] text-[#C73A1A]">
               {section.number}
             </span>
             {section.label}
@@ -141,7 +141,7 @@ export function PrivacyPolicyView() {
                     href={`#${section.id}`}
                     className="group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-[#525866] transition-colors hover:bg-[#FAFAF7] hover:text-[#111315]"
                   >
-                    <span className="font-mono text-[11px] font-bold text-[#666D7C] group-hover:text-[#E64825]">
+                    <span className="font-mono text-[11px] font-bold text-[#666D7C] group-hover:text-[#C73A1A]">
                       {section.number}
                     </span>
                     <span className="leading-snug">{section.label}</span>
@@ -173,11 +173,11 @@ export function PrivacyPolicyView() {
             className="scroll-mt-24 rounded-2xl border border-[#E7E5DF] bg-white p-6 sm:p-7 card-elevation"
           >
             <div className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FEF2EE] text-[#E64825]">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FEF2EE] text-[#C73A1A]">
                 <Scale className="h-4 w-4" />
               </span>
               <div>
-                <span className="font-mono text-[11px] font-bold text-[#E64825]">
+                <span className="font-mono text-[11px] font-bold text-[#C73A1A]">
                   SECCIÓN 01
                 </span>
                 <h2 className="text-lg font-bold tracking-[-0.02em] text-[#111315]">
@@ -213,11 +213,11 @@ export function PrivacyPolicyView() {
             className="scroll-mt-24 rounded-2xl border border-[#E7E5DF] bg-white p-6 sm:p-7 card-elevation"
           >
             <div className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FEF2EE] text-[#E64825]">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FEF2EE] text-[#C73A1A]">
                 <Database className="h-4 w-4" />
               </span>
               <div>
-                <span className="font-mono text-[11px] font-bold text-[#E64825]">
+                <span className="font-mono text-[11px] font-bold text-[#C73A1A]">
                   SECCIÓN 02
                 </span>
                 <h2 className="text-lg font-bold tracking-[-0.02em] text-[#111315]">
@@ -271,11 +271,11 @@ export function PrivacyPolicyView() {
             className="scroll-mt-24 rounded-2xl border border-[#E7E5DF] bg-white p-6 sm:p-7 card-elevation"
           >
             <div className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FEF2EE] text-[#E64825]">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FEF2EE] text-[#C73A1A]">
                 <FileCheck2 className="h-4 w-4" />
               </span>
               <div>
-                <span className="font-mono text-[11px] font-bold text-[#E64825]">
+                <span className="font-mono text-[11px] font-bold text-[#C73A1A]">
                   SECCIÓN 03
                 </span>
                 <h2 className="text-lg font-bold tracking-[-0.02em] text-[#111315]">
@@ -285,7 +285,7 @@ export function PrivacyPolicyView() {
             </div>
             <ul className="mt-4 space-y-2.5 text-sm leading-relaxed text-[#525866]">
               <li className="flex items-start gap-2.5">
-                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#E64825]" />
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#C73A1A]" />
                 <span>
                   <strong className="font-semibold text-[#111315]">
                     Sincronización de Mi Espacio:
@@ -295,7 +295,7 @@ export function PrivacyPolicyView() {
                 </span>
               </li>
               <li className="flex items-start gap-2.5">
-                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#E64825]" />
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#C73A1A]" />
                 <span>
                   <strong className="font-semibold text-[#111315]">
                     Evaluación de bajadas y alertas de precio:
@@ -306,7 +306,7 @@ export function PrivacyPolicyView() {
                 </span>
               </li>
               <li className="flex items-start gap-2.5">
-                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#E64825]" />
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#C73A1A]" />
                 <span>
                   <strong className="font-semibold text-[#111315]">
                     Asistente Regateo AI:
@@ -316,7 +316,7 @@ export function PrivacyPolicyView() {
                 </span>
               </li>
               <li className="flex items-start gap-2.5">
-                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#E64825]" />
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#C73A1A]" />
                 <span>
                   <strong className="font-semibold text-[#111315]">
                     Seguridad e integridad del servicio:
@@ -406,7 +406,7 @@ export function PrivacyPolicyView() {
 
               <div className="mt-3 rounded-xl border border-[#E7E5DF] bg-[#FAFAF7] p-4">
                 <div className="flex items-start gap-2.5">
-                  <Mail className="mt-0.5 h-4 w-4 shrink-0 text-[#E64825]" />
+                  <Mail className="mt-0.5 h-4 w-4 shrink-0 text-[#C73A1A]" />
                   <div className="text-xs leading-relaxed text-[#525866]">
                     <p className="font-bold text-[#111315]">
                       ¿Cómo ejercer tus derechos o eliminar tu cuenta?
@@ -417,17 +417,17 @@ export function PrivacyPolicyView() {
                       <button
                         type="button"
                         onClick={() => navigateTo("mi-espacio")}
-                        className="font-semibold text-[#E64825] underline hover:text-[#B83416] cursor-pointer"
+                        className="font-semibold text-[#C73A1A] underline hover:text-[#B83416] cursor-pointer"
                       >
                         Mi Espacio
                       </button>
                       . Para solicitar el borrado total de tu cuenta o ejercer
                       cualquier derecho ARCO, escríbenos a{" "}
                       <a
-                        href="mailto:privacidad@regateoapp.com"
-                        className="font-semibold text-[#111315] underline hover:text-[#E64825]"
+                        href="mailto:privacidad@regateo.org"
+                        className="font-semibold text-[#111315] underline hover:text-[#C73A1A]"
                       >
-                        privacidad@regateoapp.com
+                        privacidad@regateo.org
                       </a>{" "}
                       indicando tu correo registrado. Responderemos dentro de
                       los plazos legales establecidos por la Ley 81 (máximo 10
@@ -446,11 +446,11 @@ export function PrivacyPolicyView() {
             className="scroll-mt-24 rounded-2xl border border-[#E7E5DF] bg-white p-6 sm:p-7 card-elevation"
           >
             <div className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FEF2EE] text-[#E64825]">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FEF2EE] text-[#C73A1A]">
                 <Cookie className="h-4 w-4" />
               </span>
               <div>
-                <span className="font-mono text-[11px] font-bold text-[#E64825]">
+                <span className="font-mono text-[11px] font-bold text-[#C73A1A]">
                   SECCIÓN 05
                 </span>
                 <h2 className="text-lg font-bold tracking-[-0.02em] text-[#111315]">
@@ -496,11 +496,11 @@ export function PrivacyPolicyView() {
             className="scroll-mt-24 rounded-2xl border border-[#E7E5DF] bg-white p-6 sm:p-7 card-elevation"
           >
             <div className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FEF2EE] text-[#E64825]">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FEF2EE] text-[#C73A1A]">
                 <Server className="h-4 w-4" />
               </span>
               <div>
-                <span className="font-mono text-[11px] font-bold text-[#E64825]">
+                <span className="font-mono text-[11px] font-bold text-[#C73A1A]">
                   SECCIÓN 06
                 </span>
                 <h2 className="text-lg font-bold tracking-[-0.02em] text-[#111315]">
@@ -569,11 +569,11 @@ export function PrivacyPolicyView() {
             className="scroll-mt-24 rounded-2xl border border-[#E7E5DF] bg-white p-6 sm:p-7 card-elevation"
           >
             <div className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FEF2EE] text-[#E64825]">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FEF2EE] text-[#C73A1A]">
                 <ExternalLink className="h-4 w-4" />
               </span>
               <div>
-                <span className="font-mono text-[11px] font-bold text-[#E64825]">
+                <span className="font-mono text-[11px] font-bold text-[#C73A1A]">
                   SECCIÓN 07
                 </span>
                 <h2 className="text-lg font-bold tracking-[-0.02em] text-[#111315]">

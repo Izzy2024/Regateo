@@ -248,7 +248,7 @@ function ShoppingListCard({
                     <button
                       type="button"
                       onClick={() => onOpenProduct(item.product.slug)}
-                      className="block w-full text-left text-[13px] font-bold text-[#111315] hover:text-[#E64825] cursor-pointer"
+                      className="block w-full text-left text-[13px] font-bold text-[#111315] hover:text-[#C73A1A] cursor-pointer"
                     >
                       <span className="line-clamp-1">{item.product.canonicalName}</span>
                     </button>
@@ -284,7 +284,7 @@ function ShoppingListCard({
                       href={safeUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex h-7 items-center gap-1 rounded-lg bg-[#111315] px-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#E64825]"
+                      className="inline-flex h-7 items-center gap-1 rounded-lg bg-[#111315] px-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#C73A1A]"
                     >
                       <span>Ir a tienda</span>
                       <ArrowUpRight className="h-3 w-3" />
@@ -386,7 +386,7 @@ export function ListsTab({
       {/* Create List Inline Form + Quick Suggestions */}
       <div className="rounded-xl border border-[#E7E5DF] bg-white p-5 card-elevation">
         <div className="flex items-center gap-2">
-          <FolderPlus className="h-4 w-4 text-[#E64825]" />
+          <FolderPlus className="h-4 w-4 text-[#C73A1A]" />
           <h2 className="text-sm font-bold text-[#111315]">
             Nueva lista o presupuesto inteligente
           </h2>
@@ -459,7 +459,7 @@ export function ListsTab({
                   "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors",
                   alreadyExists
                     ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857] cursor-default"
-                    : "border-[#E7E5DF] bg-[#FAFAF7] text-[#111315] hover:border-[#E64825] hover:bg-[#FEF2EE] hover:text-[#B83416] cursor-pointer disabled:opacity-50"
+                    : "border-[#E7E5DF] bg-[#FAFAF7] text-[#111315] hover:border-[#C73A1A] hover:bg-[#FEF2EE] hover:text-[#B83416] cursor-pointer disabled:opacity-50"
                 )}
               >
                 {isCreatingThis ? (

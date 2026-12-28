@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { type ReactNode, useEffect } from "react";
+import type { ReactNode } from "react";
+import { useModal } from "@/hooks/useModal";
 import { cn } from "@/lib/utils";
 
 interface SheetProps {
@@ -26,21 +27,7 @@ export function Sheet({
   children,
   className,
 }: SheetProps) {
-  useEffect(() => {
-    if (!open) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [open, onClose]);
+  const modalRef = useModal<HTMLDivElement>(open, onClose);
 
   const isRight = side === "right";
 
@@ -49,6 +36,8 @@ export function Sheet({
       {open ? (
         <div
           className="fixed inset-0 z-50 flex"
+          ref={modalRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-label={title}

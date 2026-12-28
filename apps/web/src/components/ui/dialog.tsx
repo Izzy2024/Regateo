@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { type ReactNode, useEffect } from "react";
+import type { ReactNode } from "react";
+import { useModal } from "@/hooks/useModal";
 import { cn } from "@/lib/utils";
 
 interface DialogProps {
@@ -22,27 +23,15 @@ export function Dialog({
   className,
   maxWidthClass = "max-w-4xl",
 }: DialogProps) {
-  useEffect(() => {
-    if (!open) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [open, onClose]);
+  const modalRef = useModal<HTMLDivElement>(open, onClose);
 
   return (
     <AnimatePresence>
       {open ? (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5"
+          ref={modalRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-label={title}

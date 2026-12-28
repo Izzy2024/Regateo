@@ -374,6 +374,9 @@ export function App() {
               isLoadingStats={isInitialLoading}
               stores={storesMetaQuery.data?.stores}
               comparableCount={data?.meta.comparableCount ?? null}
+              suggestions={
+                trimmedQ && !productsQuery.isPlaceholderData ? items.slice(0, 5) : []
+              }
             />
 
             <CategoryRibbon
@@ -405,7 +408,7 @@ export function App() {
                         <SlidersHorizontal className="h-3.5 w-3.5" />
                         <span>Filtros</span>
                         {activeFilterChips.length > 0 ? (
-                          <span className="ml-0.5 rounded-full bg-[#E64825] px-1.5 py-0.5 font-mono text-[10px] text-white">
+                          <span className="ml-0.5 rounded-full bg-[#C73A1A] px-1.5 py-0.5 font-mono text-[10px] text-white">
                             {activeFilterChips.length}
                           </span>
                         ) : null}
@@ -441,7 +444,7 @@ export function App() {
                         id="sort-select"
                         value={sort}
                         onChange={(e) => setSort(e.target.value as SortOption)}
-                        className="h-8 rounded-lg border border-[#E7E5DF] bg-white px-2.5 text-xs font-semibold text-[#111315] hover:border-[#D5D2C9] focus:border-[#E64825] focus:outline-none cursor-pointer"
+                        className="h-8 rounded-lg border border-[#E7E5DF] bg-white px-2.5 text-xs font-semibold text-[#111315] hover:border-[#D5D2C9] focus:border-[#C73A1A] focus:outline-none cursor-pointer"
                       >
                         {SORT_OPTIONS.map((opt) => (
                           <option key={opt.value} value={opt.value}>
@@ -474,7 +477,7 @@ export function App() {
                       <button
                         type="button"
                         onClick={resetFilters}
-                        className="px-2 py-1 text-xs font-semibold text-[#E64825] hover:text-[#B83416] cursor-pointer"
+                        className="px-2 py-1 text-xs font-semibold text-[#C73A1A] hover:text-[#B83416] cursor-pointer"
                       >
                         Limpiar todo
                       </button>
@@ -486,7 +489,7 @@ export function App() {
                     CATALOG_GRID_SKELETON
                   ) : productsQuery.isError ? (
                     <div className="flex flex-col items-center rounded-2xl border border-[#E7E5DF] bg-white px-6 py-14 text-center">
-                      <AlertCircle className="h-8 w-8 text-[#E64825]" />
+                      <AlertCircle className="h-8 w-8 text-[#C73A1A]" />
                       <h2 className="mt-3 text-base font-bold text-[#111315]">
                         No pudimos conectar con el catálogo de precios
                       </h2>
@@ -549,7 +552,7 @@ export function App() {
                           className="mb-3.5 inline-flex max-w-full items-center gap-2 rounded-lg border border-[#FBCFC3] bg-[#FEF2EE]/75 px-3 py-1.5 text-xs text-[#525866]"
                         >
                           <Search
-                            className="h-3.5 w-3.5 shrink-0 text-[#E64825]"
+                            className="h-3.5 w-3.5 shrink-0 text-[#C73A1A]"
                             strokeWidth={2}
                           />
                           <span className="truncate">
@@ -566,7 +569,7 @@ export function App() {
                           className="mb-3.5 inline-flex max-w-full items-center gap-2 rounded-lg border border-[#E7E5DF] bg-white px-3 py-1.5 text-xs text-[#525866]"
                         >
                           <Sparkles
-                            className="h-3.5 w-3.5 shrink-0 text-[#E64825]"
+                            className="h-3.5 w-3.5 shrink-0 text-[#C73A1A]"
                             strokeWidth={2}
                           />
                           <span className="truncate">
@@ -697,7 +700,7 @@ export function App() {
                     className={cn(
                       "text-xs font-semibold transition-colors cursor-pointer",
                       isActive
-                        ? "text-[#E64825]"
+                        ? "text-[#C73A1A]"
                         : "text-[#525866] hover:text-[#111315]"
                     )}
                   >

@@ -56,7 +56,6 @@ regateoapp/
 │
 ├── .github/workflows/
 │   ├── ci.yml                                  # CI: install, typecheck, Biome (no bloqueante), bun test, build
-│   └── scheduled-scrape.yml                    # Barrido DIARIO (08:00 UTC / 03:00 Panamá) + dispatch manual
 │
 ├── scripts/
 │   └── scrape-radar.ts                         # Script CLI interno del operador (scrape masivo + flush de caché API)
@@ -256,7 +255,7 @@ PostgreSQL con **13 tablas** indexadas desde el día uno en todas las claves for
 El panel web **Tiendas y Radar** es estrictamente de solo lectura para evitar colapsos por tráfico externo. Las corridas se ejecutan internamente vía:
 - **Script operador:** `bun run scrape:radar` (o `bun run scrape:full`, o `bun run scrape:radar --stores=panafoto,yoytec`)
 - **Scheduler VPS/Render:** `bun run scrape:schedule` (configurable con `SCRAPE_INTERVAL_DAYS=3`)
-- **GitHub Actions:** `.github/workflows/scheduled-scrape.yml` (**cron diario** `0 8 * * *`, 03:00 Panamá) con despacho de alertas
+- **Producción:** Neon Function `cron` (ver `neon.ts`, cada 3 días 03:00 Panamá) con limpieza y despacho de alertas
 - **Post-barrido:** `bun --filter @regateo/scraper alerts:check` (alertas), `candidates` (cobertura), `stats:refresh` (agregados), `digest` (canal + resumen semanal)
 - **CI:** `.github/workflows/ci.yml` ejecuta `bun run typecheck`, Biome (diagnóstico de errores, no bloqueante), `bun test` y `bun run build`
 

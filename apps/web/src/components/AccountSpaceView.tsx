@@ -173,7 +173,7 @@ export function AccountSpaceView() {
           </div>
 
           <div className="rounded-xl border border-[#E7E5DF] bg-white p-5 card-elevation">
-            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#FEF2EE] text-[#E64825]">
+            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#FEF2EE] text-[#C73A1A]">
               <ClipboardList className="h-5 w-5" />
             </span>
             <h2 className="mt-3.5 text-[15px] font-bold tracking-[-0.015em] text-[#111315]">
@@ -206,7 +206,7 @@ export function AccountSpaceView() {
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EFECE5] pb-4">
               <div>
                 <div className="flex items-center gap-2">
-                  <Heart className="h-4 w-4 text-[#E64825]" fill="currentColor" />
+                  <Heart className="h-4 w-4 text-[#C73A1A]" fill="currentColor" />
                   <h2 className="text-base font-bold text-[#111315]">
                     Tus favoritos guardados en este navegador ({guestFavoriteIds.length})
                   </h2>
@@ -249,7 +249,7 @@ export function AccountSpaceView() {
                         <button
                           type="button"
                           onClick={() => openProduct(item.slug)}
-                          className="block w-full text-left text-xs font-bold text-[#111315] hover:text-[#E64825] cursor-pointer"
+                          className="block w-full text-left text-xs font-bold text-[#111315] hover:text-[#C73A1A] cursor-pointer"
                         >
                           <span className="line-clamp-1">{item.canonicalName}</span>
                         </button>
@@ -357,7 +357,7 @@ export function AccountSpaceView() {
       {/* Error State */}
       {isErrorOverview && !overview ? (
         <div className="mt-6 flex flex-col items-center rounded-2xl border border-[#E7E5DF] bg-white px-6 py-12 text-center">
-          <AlertCircle className="h-8 w-8 text-[#E64825]" />
+          <AlertCircle className="h-8 w-8 text-[#C73A1A]" />
           <h2 className="mt-3 text-base font-bold text-[#111315]">
             No pudimos cargar tu espacio personal
           </h2>
@@ -384,7 +384,7 @@ export function AccountSpaceView() {
                 <span className="text-xs font-semibold text-[#525866]">
                   Favoritos guardados
                 </span>
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FEF2EE] text-[#E64825]">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#FEF2EE] text-[#C73A1A]">
                   <Heart className="h-4 w-4" />
                 </span>
               </div>
@@ -578,7 +578,7 @@ export function AccountSpaceView() {
                     <Icon
                       className={cn(
                         "relative z-10 h-3.5 w-3.5",
-                        active && tab.id === "favoritos" ? "text-[#E64825]" : ""
+                        active && tab.id === "favoritos" ? "text-[#C73A1A]" : ""
                       )}
                     />
                     <span className="relative z-10">{tab.label}</span>

@@ -41,7 +41,7 @@ function GuideProductRow({
             ? "bg-[#111315] text-white"
             : "border border-[#E7E5DF] bg-[#FAFAF7] text-[#525866]"
         )}
-        aria-label={`Puesto #${rank}`}
+        title={`Puesto #${rank}`}
       >
         #{rank}
       </span>
@@ -50,7 +50,7 @@ function GuideProductRow({
         <button
           type="button"
           onClick={() => onOpenProduct(product.slug)}
-          className="block w-full text-left text-[14px] leading-snug font-bold tracking-[-0.015em] text-[#111315] transition-colors hover:text-[#E64825] cursor-pointer"
+          className="block w-full text-left text-[14px] leading-snug font-bold tracking-[-0.015em] text-[#111315] transition-colors hover:text-[#C73A1A] cursor-pointer"
         >
           <span className="line-clamp-2">{product.canonicalName}</span>
         </button>
@@ -102,7 +102,7 @@ function GuideProductRow({
             href={outUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#111315] px-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#E64825]"
+            className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#111315] px-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#C73A1A]"
             aria-label={`Ir a ${product.bestStore.name}`}
           >
             <span className="hidden sm:inline">Ir a tienda</span>
@@ -203,7 +203,7 @@ export function GuidesView() {
             <a
               key={guide.slug}
               href={`#guia-${guide.slug}`}
-              className="rounded-full border border-[#E7E5DF] bg-white px-3 py-1.5 text-xs font-semibold text-[#111315] transition-colors hover:border-[#E64825] hover:bg-[#FEF2EE] hover:text-[#B83416]"
+              className="rounded-full border border-[#E7E5DF] bg-white px-3 py-1.5 text-xs font-semibold text-[#111315] transition-colors hover:border-[#C73A1A] hover:bg-[#FEF2EE] hover:text-[#B83416]"
             >
               {guide.title}
             </a>
@@ -218,7 +218,7 @@ export function GuidesView() {
           ))
         ) : isError ? (
           <div className="flex flex-col items-center rounded-2xl border border-[#E7E5DF] bg-white px-6 py-14 text-center">
-            <AlertCircle className="h-8 w-8 text-[#E64825]" />
+            <AlertCircle className="h-8 w-8 text-[#C73A1A]" />
             <h2 className="mt-3 text-base font-bold text-[#111315]">
               No pudimos cargar las guías de compra
             </h2>

@@ -8,7 +8,7 @@ const badgeVariants = cva(
     variants: {
       variant: {
         default: "bg-[#F4F3EE] text-[#111315] border border-[#E7E5DF]",
-        savings: "bg-[#E64825] text-white",
+        savings: "bg-[#C73A1A] text-white",
         savingsSoft: "bg-[#FEF2EE] text-[#B83416] border border-[#FBCFC3]",
         best: "bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]",
         muted: "bg-[#F4F3EE] text-[#525866]",

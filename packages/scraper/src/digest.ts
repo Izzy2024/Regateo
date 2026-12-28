@@ -241,7 +241,7 @@ async function sendResendEmail(
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: process.env.ALERTS_FROM_EMAIL ?? "Regateo <alertas@regateoapp.com>",
+        from: process.env.ALERTS_FROM_EMAIL ?? "Regateo <alertas@regateo.org>",
         to: [email],
         subject,
         html,

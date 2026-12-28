@@ -2,6 +2,15 @@
 
 Todos los cambios relevantes del proyecto se documentan aquí siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [0.7.0] - 2026-12-28
+
+### Mantenimiento, fiabilidad de precios y SEO
+- **Precios fiables:** una corrida con 0 productos ahora es `failed`; los listings sin verificar en 14 días salen de "en stock" y la ficha los muestra como *Sin verificar*.
+- **SEO:** un Worker sirve `/sitemap.xml`, `/p/:slug`, `/c/:category` y `/tienda/:slug` en `regateo.org`; las URL públicas usan `WEB_URL`.
+- **Dominios inexistentes:** correos pasados a `@regateo.org` y retirado `*.regateo.pa` de los orígenes de confianza.
+- **UX y accesibilidad:** portada móvil compacta, sugerencias en el buscador, pestaña *Bajaron esta semana*, contraste del color de marca y foco en modales.
+- **Deuda:** la CSP permite Cloudflare Analytics, se elimina el workflow de scraping de GitHub, el lint es obligatorio en CI y se parchean dependencias.
+
 ## [0.6.2] - 2026-11-29
 
 ### Comparación Multi-Tienda de Aires Acondicionados, Búsqueda BTU/SEER y Limpieza de Fantasmas

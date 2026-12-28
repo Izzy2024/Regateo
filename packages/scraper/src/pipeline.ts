@@ -5,6 +5,7 @@ import { evaluateAndDispatchPriceAlerts } from "./alerts";
 import { enrichStoreFromDatabase } from "./enrich";
 import { getFirecrawlClient } from "./firecrawl-client";
 import { ensureStoresSeeded, ingestScrapedItems } from "./ingest";
+import { expireUnverifiedListings } from "./refresh-stats";
 
 /**
  * Orchestrates a full scrape: seed stores → run each store adapter (2-3 in
@@ -141,6 +142,10 @@ async function runSingleStore(
         `Timeout de ${Math.round(STORE_TIMEOUT_MS / 1000)}s: el adaptador fue cancelado`
       );
     }
+    // Cero productos nunca es una corrida buena: bloqueo o cambio de estructura.
+    if (items.length === 0) {
+      throw new Error("El adaptador no devolvió productos (posible bloqueo o cambio de estructura)");
+    }
 
     const healthWarning =
       before > 0 && items.length < before * HEALTH_MIN_RATIO
@@ -150,19 +155,12 @@ async function runSingleStore(
         : undefined;
     if (healthWarning) log(`    ⚠️  ${store.slug}: ${healthWarning}`);
 
-    let itemsUpserted = 0;
-    let skipped = 0;
-
-    if (items.length > 0) {
-      const result = await withIngestLock(() =>
-        ingestScrapedItems(store.slug, items, adapter.engine, {
-          signal: controller.signal,
-          maxPerStore: options.maxPerStore,
-        })
-      );
-      itemsUpserted = result.itemsUpserted;
-      skipped = result.skipped;
-    }
+    const { itemsUpserted, skipped } = await withIngestLock(() =>
+      ingestScrapedItems(store.slug, items, adapter.engine, {
+        signal: controller.signal,
+        maxPerStore: options.maxPerStore,
+      })
+    );
 
     await db
       .update(scrapeRuns)
@@ -297,6 +295,8 @@ export async function runScrapePipeline(
       const adapter = createStoreAdapter(store);
       const storeId = storeIds.get(store.slug);
       if (!storeId || !adapter.searchByTerm) continue;
+      // Si la corrida principal falló, la cruzada no debe taparla con un "completed".
+      if (summaries.some((s) => s.storeSlug === store.slug && s.status === "failed")) continue;
 
       log(`\n🔎 ${store.name} · búsqueda cruzada por modelo`);
       const outcome = await enrichStoreFromDatabase({
@@ -321,7 +321,11 @@ export async function runScrapePipeline(
     }
   }
 
-  // ---- Phase 3: real price alerts -----------------------------------------
+  // ---- Phase 3: listings sin verificar salen de "en stock" ----------------
+  const expired = await expireUnverifiedListings();
+  if (expired > 0) log(`\n🕒  ${expired} listings sin verificar marcados fuera de stock`);
+
+  // ---- Phase 4: real price alerts -----------------------------------------
   try {
     await evaluateAndDispatchPriceAlerts(log);
   } catch (error) {

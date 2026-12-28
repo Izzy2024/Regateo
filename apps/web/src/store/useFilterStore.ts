@@ -44,7 +44,14 @@ function saveStoredArray<T>(key: string, value: T[]) {
 
 function readInitialProductSlug(): string | null {
   if (typeof window === "undefined") return null;
-  return new URLSearchParams(window.location.search).get("producto");
+  return new URLSearchParams(window.location.search).get("producto") ?? readPathSlug("p");
+}
+
+/** Rutas SEO (`/p/:slug`, `/c/:category`, `/tienda/:slug`) que sirve el Worker. */
+function readPathSlug(prefix: "p" | "c" | "tienda"): string | null {
+  const [, head, slug] = window.location.pathname.split("/");
+  // Los slugs son ASCII: sin decodificar, una URL mal formada no puede romper el arranque.
+  return head === prefix && slug ? slug : null;
 }
 
 function readInitialView(): AppView {
@@ -120,7 +127,7 @@ function readInitialFilters(): UrlFilterState {
   if (typeof window === "undefined") return EMPTY_URL_FILTERS;
   const params = new URLSearchParams(window.location.search);
   const sortParam = params.get("sort");
-  const categoryParam = params.get("category");
+  const categoryParam = params.get("category") ?? readPathSlug("c");
   const minPrice = Number.parseFloat(params.get("minPrice") ?? "");
   const maxPrice = Number.parseFloat(params.get("maxPrice") ?? "");
   return {
@@ -130,7 +137,7 @@ function readInitialFilters(): UrlFilterState {
       (PRODUCT_CATEGORIES as readonly string[]).includes(categoryParam)
         ? (categoryParam as ProductCategory)
         : undefined,
-    store: params.get("store") ?? undefined,
+    store: params.get("store") ?? readPathSlug("tienda") ?? undefined,
     brand: params.get("brand") ?? undefined,
     minPrice: Number.isFinite(minPrice) && minPrice > 0 ? minPrice : undefined,
     maxPrice: Number.isFinite(maxPrice) && maxPrice > 0 ? maxPrice : undefined,
@@ -164,7 +171,8 @@ function buildShareUrl(state: UrlSyncState): string {
   if (state.activeView !== "catalogo") params.set("vista", state.activeView);
   if (state.selectedProductSlug) params.set("producto", state.selectedProductSlug);
   const qs = params.toString();
-  return `${current.pathname}${qs ? `?${qs}` : ""}${current.hash}`;
+  // Siempre sobre "/": si se entró por una ruta SEO, el estado pasa a la query.
+  return `/${qs ? `?${qs}` : ""}${current.hash}`;
 }
 
 export interface GuestFavoriteSummary {

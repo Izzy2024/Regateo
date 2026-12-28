@@ -72,7 +72,7 @@ function apiBaseUrl(): string {
 }
 
 function fromEmail(): string {
-  return process.env.ALERTS_FROM_EMAIL ?? "Regateo <alertas@regateoapp.com>";
+  return process.env.ALERTS_FROM_EMAIL ?? "Regateo <alertas@regateo.org>";
 }
 
 function formatUsd(cents: number): string {

@@ -1,4 +1,5 @@
 import { db, sql } from "@regateo/db";
+import { UNVERIFIED_AFTER_DAYS } from "@regateo/shared";
 
 /**
  * Materialización de agregados de precio en `products`.
@@ -150,4 +151,20 @@ if (import.meta.main) {
   );
   const { sqlClient } = await import("@regateo/db");
   await sqlClient.end({ timeout: 5 }).catch(() => undefined);
+}
+
+/**
+ * Un precio que no se ha podido comprobar en `UNVERIFIED_AFTER_DAYS` días deja de
+ * competir como vigente (tienda bloqueada o caída). Se revierte solo: el próximo
+ * upsert exitoso vuelve a escribir `in_stock`.
+ */
+export async function expireUnverifiedListings(): Promise<number> {
+  const result = await db.execute(sql`
+    UPDATE store_listings
+    SET in_stock = false, updated_at = NOW()
+    WHERE in_stock AND last_checked_at < NOW() - make_interval(days => ${UNVERIFIED_AFTER_DAYS}::int)
+  `);
+  const expired = Number((result as unknown as { count?: number }).count ?? 0);
+  if (expired > 0) await refreshProductAggregates();
+  return expired;
 }

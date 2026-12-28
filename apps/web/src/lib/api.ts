@@ -329,8 +329,8 @@ export function fetchProducts(
   return apiFetch<ProductsResponse>(`/api/products${qs ? `?${qs}` : ""}`);
 }
 
-export function fetchDeals(): Promise<DealsResponse> {
-  return apiFetch<DealsResponse>("/api/products/deals");
+export function fetchDeals(tipo: "ahorro" | "bajaron"): Promise<DealsResponse> {
+  return apiFetch<DealsResponse>(`/api/products/deals?tipo=${tipo}`);
 }
 
 export function fetchBuyingGuides(): Promise<{ guides: BuyingGuideDTO[] }> {

@@ -1,6 +1,6 @@
 // ============================================================================
 // Better Auth — email + password sobre PostgreSQL (Drizzle adapter, pg).
-// Soporta cookies cross-subdomain (app.regateoapp.com <-> api.regateoapp.com)
+// Soporta cookies cross-subdomain (app.regateo.org <-> api.regateo.org)
 // cuando COOKIE_DOMAIN está definido.
 // ============================================================================
 import { betterAuth } from "better-auth";
@@ -170,7 +170,6 @@ export const auth = betterAuth({
     "https://regateo.org",
     "https://www.regateo.org",
     ...(!isProduction ? ["http://localhost:5173", "http://localhost:4173"] : []),
-    "https://*.regateo.pa",
     "https://*.regateo.org",
     ...(process.env.ALLOWED_ORIGINS ?? "")
       .split(",")

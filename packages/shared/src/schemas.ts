@@ -51,6 +51,9 @@ export interface PanamaStoreConfig {
   description: string;
 }
 
+/** Días sin poder comprobar un precio antes de dejar de tratarlo como vigente. */
+export const UNVERIFIED_AFTER_DAYS = 14;
+
 export const PANAMA_STORES: PanamaStoreConfig[] = [
   {
     slug: "multimax",
@@ -470,6 +473,8 @@ export interface ProductSummaryDTO {
   /** Descuento anunciado por la tienda ganadora sobre su propio precio original (tope 65% si no está verificado). */
   storeDiscountCents?: number;
   storeDiscountPercent?: number;
+  /** Cuánto bajó el mejor precio en los últimos 7 días (solo en ofertas "bajaron"). */
+  priceDropCents?: number;
   storeCount: number;
   inStockCount: number;
   bestStore: {

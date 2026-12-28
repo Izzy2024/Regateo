@@ -28,7 +28,7 @@ const DEFAULT_PERSONA: CategoryPersona = {
   label: "Rega · IA",
   badge: "Asistente Regateo AI",
   speech: "¡Hola! Soy Rega. Tócame y te busco el mejor precio entre todas las tiendas.",
-  accent: "#E64825",
+  accent: "#C73A1A",
   softBg: "#FEF2EE",
   border: "#FBCFC3",
   ring: "rgba(230, 72, 37, 0.16)",
@@ -274,7 +274,7 @@ export function HeroMascotStage({
           <button
             type="button"
             onClick={handleOpenAiFromMascot}
-            className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-[#E64825] px-2.5 py-1 text-[11px] font-bold text-white shadow-xs transition-colors hover:bg-[#CC3B1B] cursor-pointer"
+            className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-[#C73A1A] px-2.5 py-1 text-[11px] font-bold text-white shadow-xs transition-colors hover:bg-[#CC3B1B] cursor-pointer"
           >
             <Sparkles className="h-3 w-3" />
             Pregúntale a Rega (IA)
@@ -353,7 +353,7 @@ export function HeroMascotStage({
                   className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-[#525866] transition-colors hover:bg-[#F4F3EE] hover:text-[#111315] cursor-pointer"
                   title="Abrir asistente Regateo AI"
                 >
-                  <Sparkles className="h-2.5 w-2.5 text-[#E64825]" />
+                  <Sparkles className="h-2.5 w-2.5 text-[#C73A1A]" />
                   <span>AI</span>
                 </button>
               </div>
@@ -532,7 +532,7 @@ export function HeroMascotStage({
         <button
           type="button"
           onClick={handleOpenAiFromMascot}
-          className="relative z-20 mt-1 flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#111315] px-3 py-2 text-xs font-bold text-white shadow-xs transition-all hover:bg-[#E64825] cursor-pointer"
+          className="relative z-20 mt-1 flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#111315] px-3 py-2 text-xs font-bold text-white shadow-xs transition-all hover:bg-[#C73A1A] cursor-pointer"
         >
           <Sparkles className="h-3.5 w-3.5 text-[#FDBA74]" />
           <span>Pregúntale a Rega (IA)</span>

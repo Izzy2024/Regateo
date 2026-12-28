@@ -41,6 +41,16 @@ export function Marquee({
         <div
           key={index}
           aria-hidden={index > 0 ? true : undefined}
+          // Las copias se pueden pulsar, pero no deben recibir foco de teclado.
+          ref={
+            index > 0
+              ? (el) => {
+                  for (const node of el?.querySelectorAll("button, a") ?? []) {
+                    node.setAttribute("tabindex", "-1");
+                  }
+                }
+              : undefined
+          }
           className={cn(
             "animate-regateo-marquee flex shrink-0 items-center justify-around [gap:var(--gap)]",
             reverse && "animate-regateo-marquee-reverse",

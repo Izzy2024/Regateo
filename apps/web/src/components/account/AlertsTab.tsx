@@ -133,7 +133,7 @@ function AlertCard({
                 </Badge>
               ) : alert.active ? (
                 <Badge variant="default" className="text-[11px]">
-                  <Bell className="h-3 w-3 text-[#E64825]" />
+                  <Bell className="h-3 w-3 text-[#C73A1A]" />
                   Monitoreando
                 </Badge>
               ) : (
@@ -150,7 +150,7 @@ function AlertCard({
             <button
               type="button"
               onClick={() => onOpenProduct(alert.product.slug)}
-              className="mt-1 block w-full text-left text-sm font-bold text-[#111315] hover:text-[#E64825] cursor-pointer"
+              className="mt-1 block w-full text-left text-sm font-bold text-[#111315] hover:text-[#C73A1A] cursor-pointer"
             >
               <span className="line-clamp-2">{alert.product.canonicalName}</span>
             </button>
@@ -297,7 +297,7 @@ function AlertCard({
             <div
               className={cn(
                 "h-full rounded-full transition-all duration-300",
-                reached ? "bg-[#059669]" : "bg-[#E64825]"
+                reached ? "bg-[#059669]" : "bg-[#C73A1A]"
               )}
               style={{ width: `${progressPercent}%` }}
             />
@@ -310,7 +310,7 @@ function AlertCard({
         <button
           type="button"
           onClick={() => onOpenProduct(alert.product.slug)}
-          className="text-xs font-semibold text-[#525866] hover:text-[#E64825] cursor-pointer"
+          className="text-xs font-semibold text-[#525866] hover:text-[#C73A1A] cursor-pointer"
         >
           Ver historial y comparador →
         </button>
@@ -324,7 +324,7 @@ function AlertCard({
               "inline-flex h-8 items-center gap-1 rounded-lg px-3 text-xs font-semibold transition-colors",
               reached
                 ? "bg-[#059669] text-white hover:bg-[#047857]"
-                : "bg-[#111315] text-white hover:bg-[#E64825]"
+                : "bg-[#111315] text-white hover:bg-[#C73A1A]"
             )}
           >
             <span>Ir a {alert.product.bestStoreName}</span>

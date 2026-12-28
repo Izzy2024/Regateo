@@ -362,7 +362,7 @@ export function CaptchaWidget({
               onChange={(e) => handleBuiltinAnswerChange(e.target.value)}
               placeholder="Respuesta"
               aria-label={`Respuesta de verificación: ${config.challenge.question}`}
-              className="h-8 w-28 rounded-lg border border-[#E7E5DF] bg-white px-2.5 font-mono text-sm font-semibold text-[#111315] placeholder:font-sans placeholder:text-xs placeholder:font-normal placeholder:text-[#666D7C] focus:border-[#E64825] focus:outline-none"
+              className="h-8 w-28 rounded-lg border border-[#E7E5DF] bg-white px-2.5 font-mono text-sm font-semibold text-[#111315] placeholder:font-sans placeholder:text-xs placeholder:font-normal placeholder:text-[#666D7C] focus:border-[#C73A1A] focus:outline-none"
             />
           </div>
         ) : (

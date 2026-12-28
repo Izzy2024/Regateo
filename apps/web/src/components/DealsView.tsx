@@ -17,13 +17,15 @@ export function DealsView() {
     "all"
   );
 
+  const [tipo, setTipo] = useState<"ahorro" | "bajaron">("ahorro");
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ["deals"],
-    queryFn: fetchDeals,
+    queryKey: ["deals", tipo],
+    queryFn: () => fetchDeals(tipo),
     staleTime: 60_000,
   });
 
-  const items = data?.items ?? [];
+  // El filtro cubre una API aún sin desplegar, que ignoraría `tipo`.
+  const items = (data?.items ?? []).filter((i) => tipo === "ahorro" || i.priceDropCents);
 
   const availableCategories = useMemo(() => {
     const counts = new Map<ProductCategory, number>();
@@ -83,6 +85,31 @@ export function DealsView() {
         </div>
       </BlurFade>
 
+      <div className="mt-5 inline-flex rounded-lg border border-[#E7E5DF] bg-white p-1">
+        {(
+          [
+            ["ahorro", "Mayor ahorro"],
+            ["bajaron", "Bajaron esta semana"],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={tipo === value}
+            onClick={() => {
+              setTipo(value);
+              setSelectedCategory("all");
+            }}
+            className={cn(
+              "rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
+              tipo === value ? "bg-[#111315] text-white" : "text-[#525866] hover:text-[#111315]"
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       {/* Category filter pills */}
       {availableCategories.length > 1 ? (
         <div className="mt-5 flex flex-wrap items-center gap-2">
@@ -106,7 +133,7 @@ export function DealsView() {
               className={cn(
                 "rounded-full border px-3 py-1 text-xs font-semibold transition-colors cursor-pointer",
                 selectedCategory === cat
-                  ? "border-[#E64825] bg-[#FEF2EE] text-[#B83416]"
+                  ? "border-[#C73A1A] bg-[#FEF2EE] text-[#B83416]"
                   : "border-[#E7E5DF] bg-white text-[#525866] hover:text-[#111315]"
               )}
             >
@@ -134,7 +161,7 @@ export function DealsView() {
           </div>
         ) : isError ? (
           <div className="flex flex-col items-center rounded-2xl border border-[#E7E5DF] bg-white px-6 py-14 text-center">
-            <AlertCircle className="h-8 w-8 text-[#E64825]" />
+            <AlertCircle className="h-8 w-8 text-[#C73A1A]" />
             <h2 className="mt-3 text-base font-bold text-[#111315]">
               No pudimos cargar las ofertas destacadas
             </h2>
@@ -151,11 +178,12 @@ export function DealsView() {
           <div className="flex flex-col items-center rounded-2xl border border-[#E7E5DF] bg-white px-6 py-14 text-center">
             <Flame className="h-8 w-8 text-[#666D7C]" />
             <h2 className="mt-3 text-base font-bold text-[#111315]">
-              Aún no hay ofertas destacadas en esta categoría
+              {tipo === "bajaron"
+                ? "Ningún precio ha bajado en los últimos 7 días"
+                : "Aún no hay ofertas destacadas en esta categoría"}
             </h2>
             <p className="mt-1 max-w-md text-sm text-[#525866]">
-              Explora el catálogo completo o ejecuta un nuevo barrido desde Tiendas y
-              Radar.
+              Explora el catálogo completo mientras llega el próximo barrido de precios.
             </p>
             <Button
               variant="primary"

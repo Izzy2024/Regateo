@@ -37,7 +37,7 @@ export function PriceHistoryChart({ history }: PriceHistoryChartProps) {
         storeMap.set(point.storeSlug, {
           slug: point.storeSlug,
           name: point.storeName,
-          color: point.storeColor || "#E64825",
+          color: point.storeColor || "#C73A1A",
         });
       }
 

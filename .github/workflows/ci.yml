@@ -34,8 +34,8 @@ jobs:
       - name: Typecheck (monorepo)
         run: bun run typecheck
 
-      - name: Lint (Biome, non-blocking)
-        run: bun x biome check --diagnostic-level=error || true
+      - name: Lint (Biome)
+        run: bun run lint
 
       - name: Tests (matcher suite)
         run: bun test

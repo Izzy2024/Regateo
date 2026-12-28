@@ -391,6 +391,50 @@ export async function getBestDeals(limit = 24): Promise<ProductSummaryDTO[]> {
 }
 
 // ---------------------------------------------------------------------------
+// Bajadas: el mejor precio en stock es menor que el de hace pocos días
+// ---------------------------------------------------------------------------
+export async function getPriceDrops(limit = 24): Promise<ProductSummaryDTO[]> {
+  // El tope del 60% descarta errores de scraping disfrazados de superoferta.
+  const drops = (await db.execute(sql`
+    SELECT p.id, max(h.price_cents - sl.price_cents)::int AS drop_cents
+    FROM store_listings sl
+    JOIN products p ON p.id = sl.product_id AND sl.price_cents = p.best_price_cents
+    JOIN LATERAL (
+      SELECT price_cents FROM price_history
+      WHERE listing_id = sl.id
+        AND recorded_at >= NOW() - INTERVAL '7 days'
+        AND price_cents <> sl.price_cents
+      ORDER BY recorded_at DESC
+      LIMIT 1
+    ) h ON true
+    WHERE sl.in_stock
+      AND h.price_cents > sl.price_cents
+      AND sl.price_cents >= h.price_cents * 0.4
+    GROUP BY p.id
+    ORDER BY drop_cents DESC
+    LIMIT ${limit}
+  `)) as unknown as Array<{ id: string; drop_cents: number }>;
+  if (drops.length === 0) return [];
+
+  const ids = drops.map((row) => row.id);
+  const agg = listingStatsSubquery();
+  const rows: ProductRowLite[] = await db
+    .select(summarySelect(aggStats(agg)))
+    .from(products)
+    .innerJoin(agg, eq(agg.productId, products.id))
+    .where(inArray(products.id, ids));
+  const byId = new Map(rows.map((row) => [row.id, row]));
+
+  const listingRows = await fetchListingRows(ids);
+  return drops.flatMap(({ id, drop_cents }) => {
+    const row = byId.get(id);
+    if (!row) return [];
+    const summary = buildSummaryDTO(row, buildListingDTOs(listingRows.get(id) ?? []));
+    return [{ ...summary, priceDropCents: Number(drop_cents) }];
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Detalle de producto por slug (materializado + fallback por fila)
 // ---------------------------------------------------------------------------
 export async function getProductBySlug(

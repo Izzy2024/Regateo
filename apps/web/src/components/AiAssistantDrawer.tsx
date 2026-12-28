@@ -118,7 +118,7 @@ function renderInlineMarkdown(line: string) {
             href={safeUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-semibold text-[#E64825] underline hover:text-[#B83416]"
+            className="font-semibold text-[#C73A1A] underline hover:text-[#B83416]"
           >
             {linkMatch[1]}
           </a>
@@ -305,7 +305,7 @@ export function AiAssistantDrawer() {
       title="Regateo AI"
       subtitle="Asistente en vivo con precios reales de Panamá"
       headerIcon={
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FEF2EE] text-[#E64825]">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FEF2EE] text-[#C73A1A]">
           <Sparkles className="h-4 w-4" strokeWidth={2} />
         </span>
       }
@@ -348,7 +348,7 @@ export function AiAssistantDrawer() {
                   key={prompt}
                   type="button"
                   onClick={() => void sendPrompt(prompt)}
-                  className="flex w-full items-center justify-between rounded-xl border border-[#E7E5DF] bg-white px-3.5 py-2.5 text-left text-[13px] font-medium text-[#111315] transition-colors hover:border-[#E64825] hover:bg-[#FEF2EE]/40 cursor-pointer"
+                  className="flex w-full items-center justify-between rounded-xl border border-[#E7E5DF] bg-white px-3.5 py-2.5 text-left text-[13px] font-medium text-[#111315] transition-colors hover:border-[#C73A1A] hover:bg-[#FEF2EE]/40 cursor-pointer"
                 >
                   <span>{prompt}</span>
                   <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#666D7C]" />
@@ -384,7 +384,7 @@ export function AiAssistantDrawer() {
                       >
                         <div className="flex items-center gap-2 text-xs font-semibold">
                           {tool.state === "loading" ? (
-                            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#E64825]" />
+                            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#C73A1A]" />
                           ) : tool.state === "error" ? (
                             <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#DC2626]" />
                           ) : (
@@ -426,7 +426,7 @@ export function AiAssistantDrawer() {
                                     }}
                                     className="min-w-0 flex-1 text-left cursor-pointer disabled:cursor-default"
                                   >
-                                    <div className="truncate font-semibold text-[#111315] hover:text-[#E64825]">
+                                    <div className="truncate font-semibold text-[#111315] hover:text-[#C73A1A]">
                                       {title}
                                     </div>
                                     <div className="mt-0.5 flex items-center gap-2 text-[11px] text-[#525866]">
@@ -477,7 +477,7 @@ export function AiAssistantDrawer() {
                         if (trimmed.startsWith("- ") || trimmed.startsWith("• ")) {
                           return (
                             <div key={i} className="flex gap-2 py-0.5">
-                              <span className="text-[#E64825]">•</span>
+                              <span className="text-[#C73A1A]">•</span>
                               <span className="flex-1">
                                 {renderInlineMarkdown(trimmed.slice(2))}
                               </span>
@@ -493,7 +493,7 @@ export function AiAssistantDrawer() {
                     </div>
                   ) : isStreaming && !msg.error && msg.toolCalls.length === 0 ? (
                     <div className="inline-flex items-center gap-2 rounded-xl border border-[#E7E5DF] bg-white px-3.5 py-2.5 text-xs text-[#525866]">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#E64825]" />
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C73A1A]" />
                       Analizando catálogo de tiendas...
                     </div>
                   ) : null}
@@ -533,7 +533,7 @@ export function AiAssistantDrawer() {
             }}
             placeholder="Pregunta por un producto, presupuesto o tienda..."
             disabled={isStreaming}
-            className="flex-1 resize-none rounded-xl border border-[#E7E5DF] bg-[#FAFAF7] px-3 py-2 text-sm text-[#111315] placeholder:text-[#666D7C] focus:border-[#E64825] focus:bg-white focus:outline-none disabled:opacity-60"
+            className="flex-1 resize-none rounded-xl border border-[#E7E5DF] bg-[#FAFAF7] px-3 py-2 text-sm text-[#111315] placeholder:text-[#666D7C] focus:border-[#C73A1A] focus:bg-white focus:outline-none disabled:opacity-60"
           />
           {isStreaming ? (
             <Button

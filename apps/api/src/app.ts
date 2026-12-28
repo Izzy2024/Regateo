@@ -72,6 +72,7 @@ import {
 import {
   createPriceAlert,
   getBestDeals,
+  getPriceDrops,
   getLastScrapedAt,
   getProductBySlug,
   getSimilarProductsForSlug,
@@ -577,6 +578,7 @@ function validationHook(result: { success: boolean; error?: ZodError }, c: any) 
 
 const dealsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(60).default(24),
+  tipo: z.enum(["ahorro", "bajaron"]).default("ahorro"),
 });
 
 const similarQuerySchema = z.object({
@@ -802,11 +804,13 @@ const routes = app
     "/api/products/deals",
     zValidator("query", dealsQuerySchema, validationHook),
     async (c) => {
-      const { limit } = c.req.valid("query");
+      const { limit, tipo } = c.req.valid("query");
       const { value, cached } = await cacheGetOrSet(
-        `products:deals:${limit}`,
+        `products:deals:${tipo}:${limit}`,
         60,
-        async () => ({ items: await getBestDeals(limit) })
+        async () => ({
+          items: await (tipo === "bajaron" ? getPriceDrops(limit) : getBestDeals(limit)),
+        })
       );
       return c.json({ items: value.items, meta: { cached } });
     }
@@ -1502,7 +1506,6 @@ const routes = app
   })
 
   .get("/sitemap.xml", async (c) => {
-    const origin = new URL(c.req.url).origin;
     const { value } = await cacheGetOrSet("seo:sitemap:v2", 3600, async () => {
       const [productRows, categoryRows, storeRows] = await Promise.all([
         db
@@ -1525,21 +1528,15 @@ const routes = app
       ]);
 
       const urls: string[] = [];
-      // SPA (por compatibilidad de enlaces compartidos)
-      for (const row of categoryRows) {
-        urls.push(
-          `  <url><loc>${webUrl}/?categoria=${row.key}</loc><changefreq>daily</changefreq></url>`
-        );
-      }
       // Páginas SEO de categorías y tiendas (Fase 3)
       for (const row of categoryRows) {
         urls.push(
-          `  <url><loc>${origin}/c/${row.key}</loc><changefreq>daily</changefreq></url>`
+          `  <url><loc>${webUrl}/c/${row.key}</loc><changefreq>daily</changefreq></url>`
         );
       }
       for (const row of storeRows) {
         urls.push(
-          `  <url><loc>${origin}/tienda/${row.slug}</loc><changefreq>daily</changefreq></url>`
+          `  <url><loc>${webUrl}/tienda/${row.slug}</loc><changefreq>daily</changefreq></url>`
         );
       }
       for (const row of productRows) {
@@ -1550,7 +1547,7 @@ const routes = app
           .toISOString()
           .slice(0, 10);
         urls.push(
-          `  <url><loc>${origin}/p/${row.slug}</loc><lastmod>${lastmod}</lastmod><changefreq>daily</changefreq></url>`
+          `  <url><loc>${webUrl}/p/${row.slug}</loc><lastmod>${lastmod}</lastmod><changefreq>daily</changefreq></url>`
         );
       }
       return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
@@ -1576,7 +1573,6 @@ const routes = app
       );
     }
 
-    const origin = new URL(c.req.url).origin;
     const encodedSlug = encodeURIComponent(slug);
     const spaUrl = `${webUrl}/?producto=${encodedSlug}`;
     const bestUsd = formatUsdFromCents(product.bestPriceCents);
@@ -1621,13 +1617,13 @@ const routes = app
 <meta charset="utf-8">
 <title>${escapeHtml(title)}</title>
 <meta name="description" content="${escapeHtml(description)}">
-<link rel="canonical" href="${origin}/p/${encodedSlug}">
+<link rel="canonical" href="${webUrl}/p/${encodedSlug}">
 <meta property="og:type" content="product">
 <meta property="og:site_name" content="Regateo">
 <meta property="og:title" content="${escapeHtml(title)}">
 <meta property="og:description" content="${escapeHtml(description)}">
 <meta property="og:image" content="${escapeHtml(product.imageUrl ?? "")}">
-<meta property="og:url" content="${origin}/p/${encodedSlug}">
+<meta property="og:url" content="${webUrl}/p/${encodedSlug}">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">${safeJsonLd(jsonLd)}</script>
 </head>
@@ -1684,7 +1680,6 @@ const routes = app
       );
     }
 
-    const origin = new URL(c.req.url).origin;
     const { value } = await cacheGetOrSet(
       `seo:category:${category}`,
       300,
@@ -1700,13 +1695,13 @@ const routes = app
     );
 
     const label = CATEGORY_LABELS[category];
-    const spaUrl = `${webUrl}/?categoria=${category}`;
+    const spaUrl = `${webUrl}/?category=${category}`;
     const description = `Compara precios de ${label} en tiendas de Panamá con Regateo: ${value.total} productos monitoreados, precios reales verificados y ahorro entre tiendas.`;
     const jsonLd = {
       "@context": "https://schema.org",
       "@type": "CollectionPage",
       name: `${label} — Compara precios en Panamá | Regateo`,
-      url: `${origin}/c/${category}`,
+      url: `${webUrl}/c/${category}`,
       description,
       mainEntity: {
         "@type": "ItemList",
@@ -1714,7 +1709,7 @@ const routes = app
         itemListElement: value.items.map((item: any, index: number) => ({
           "@type": "ListItem",
           position: index + 1,
-          url: `${origin}/p/${item.slug}`,
+          url: `${webUrl}/p/${item.slug}`,
           name: item.canonicalName,
         })),
       },
@@ -1724,7 +1719,7 @@ const routes = app
       seoCollectionHtml({
         title: `${label} — Compara precios en Panamá | Regateo`,
         description,
-        canonicalPath: `${origin}/c/${category}`,
+        canonicalPath: `${webUrl}/c/${category}`,
         spaUrl,
         accentColor: "#0f172a",
         heading: label,
@@ -1765,7 +1760,6 @@ const routes = app
       );
     }
 
-    const origin = new URL(c.req.url).origin;
     const { value } = await cacheGetOrSet(`seo:store:${slug}`, 300, async () => {
       const result = await searchProducts({
         store: slug,
@@ -1776,13 +1770,13 @@ const routes = app
       return { total: result.pagination.total, items: result.items };
     });
 
-    const spaUrl = `${webUrl}/?tienda=${slug}`;
+    const spaUrl = `${webUrl}/?store=${slug}`;
     const description = `Catálogo de ${store.name} monitoreado por Regateo: ${value.total} productos con precios reales verificados y comparados con otras tiendas de Panamá.`;
     const jsonLd = {
       "@context": "https://schema.org",
       "@type": "CollectionPage",
       name: `${store.name} — Precios verificados en Panamá | Regateo`,
-      url: `${origin}/tienda/${slug}`,
+      url: `${webUrl}/tienda/${slug}`,
       description,
       mainEntity: {
         "@type": "ItemList",
@@ -1790,7 +1784,7 @@ const routes = app
         itemListElement: value.items.map((item: any, index: number) => ({
           "@type": "ListItem",
           position: index + 1,
-          url: `${origin}/p/${item.slug}`,
+          url: `${webUrl}/p/${item.slug}`,
           name: item.canonicalName,
         })),
       },
@@ -1800,7 +1794,7 @@ const routes = app
       seoCollectionHtml({
         title: `${store.name} — Precios verificados en Panamá | Regateo`,
         description,
-        canonicalPath: `${origin}/tienda/${slug}`,
+        canonicalPath: `${webUrl}/tienda/${slug}`,
         spaUrl,
         accentColor: store.color,
         heading: store.name,

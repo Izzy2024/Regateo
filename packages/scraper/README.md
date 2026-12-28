@@ -221,8 +221,8 @@ bun src/alerts.ts                           # evalúa y despacha alertas de prec
 
 Workflows:
 
-- `.github/workflows/scheduled-scrape.yml`: barrido **diario** (`cron 0 8 * * *`,
-  03:00 Panamá) con `max_per_store: 5000` y despacho de alertas al final.
+- El barrido programado de producción **no** está en GitHub Actions: lo ejecuta la
+  Neon Function `cron` definida en `neon.ts`.
 - `.github/workflows/ci.yml`: en `push`/`pull_request` a `main` ejecuta
   `bun install --frozen-lockfile`, `bun run typecheck`, **Biome**
   (`bun x biome check --diagnostic-level=error || true`), `bun test` y `bun run build`.
